@@ -115,6 +115,7 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 <header>
   <div class="top">
     <h1>⚖️ Ban Pháp chế – Kế hoạch & tiến độ công việc<small id="sync">Đang tải dữ liệu…</small></h1>
+    <select id="who" data-act="who" style="display:none;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px" aria-label="Xem dữ liệu của"></select>
     <div class="mnav"><button class="btn" data-act="mprev" aria-label="Tháng trước">‹</button><b id="mlabel"></b><button class="btn" data-act="mnext" aria-label="Tháng sau">›</button><button class="btn sm" data-act="mnow">Tháng này</button></div>
     <button class="btn pri" data-act="new">+ Thêm công việc</button>
   </div>
@@ -158,39 +159,46 @@ const safeUrl=u=>/^(https:\/\/|\/_blob\/)/.test(u||"")?u:"#";
 const fsize=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 
 /* ============ Lưu trữ ============ */
-const S={tasks:[],notes:[],reports:{}};
-let DB=null,ASSETS=null,DL=null,mode="local",ready=false;
-const LS="phapche.v1";
+const S={tasks:[],notes:[],reports:{},inbox:[],members:[]};
+let DB=null,ASSETS=null,DL=null,USER=null,mode="local",ready=false,ME="local",HEAD=false;
+const NAMES={};
+const wn=o=>NAMES[o]||(o===ME?"Tôi":"Thành viên");
+const LS="phapche.v2";
 function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){S.tasks=j.tasks||[];S.notes=j.notes||[];S.reports=j.reports||{}}}catch(e){}}
-function lsSave(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({tasks:S.tasks,notes:S.notes,reports:S.reports}))}catch(e){}}
 function setSync(t){$("#sync").textContent=t}
 const clean=o=>JSON.parse(JSON.stringify(o));
-async function save(coll,obj){
-  obj.updatedAt=Date.now();
-  if(mode==="db"){
-    // cập nhật cục bộ trước để giao diện phản hồi ngay
-    const arr=coll==="tasks"?S.tasks:S.notes;const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);render();
-    try{await DB.doc(coll+"/"+obj.id).set(clean(obj))}catch(e){toast("Không lưu được: "+(e&&e.message||e))}
-  }else{
-    const arr=coll==="tasks"?S.tasks:S.notes;const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);lsSave();render();
-  }
+const pathOf=(kind,o)=>kind==="inbox"?"inbox/"+o.owner+"/msgs/"+o.id:"members/"+o.owner+"/"+kind+"/"+o.id;
+async function save(kind,obj){
+  obj.updatedAt=Date.now();if(!obj.owner)obj.owner=ME;
+  const arr=S[kind];const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);
+  if(mode==="db"){render();try{await DB.doc(pathOf(kind,obj)).set(clean(obj))}catch(e){toast("Không lưu được: "+(e&&e.message||e))}}
+  else{lsSave();render()}
 }
-async function del(coll,id){
-  const arr=coll==="tasks"?S.tasks:S.notes;const i=arr.findIndex(x=>x.id===id);if(i>=0)arr.splice(i,1);
-  if(mode==="db"){render();try{await DB.doc(coll+"/"+id).delete()}catch(e){toast("Không xoá được")}}else{lsSave();render()}
+async function del(kind,id){
+  const arr=S[kind];const i=arr.findIndex(x=>x.id===id);if(i<0)return;const o=arr[i];arr.splice(i,1);
+  if(mode==="db"){render();try{await DB.doc(pathOf(kind,o)).delete()}catch(e){toast("Không xoá được")}}else{lsSave();render()}
 }
+const repOf=(o,m)=>((S.reports[o]||{})[m])||{};
 let repTimer={};
-function saveReport(m,patch){
-  const r=Object.assign({},S.reports[m]||{},patch,{updatedAt:Date.now()});S.reports[m]=r;
-  clearTimeout(repTimer[m]);
-  repTimer[m]=setTimeout(async()=>{
-    if(mode==="db"){try{await DB.doc("reports/"+m).set(clean(r))}catch(e){toast("Không lưu được báo cáo")}}else lsSave();
+function saveReport(o,m,patch){
+  const r=Object.assign({},repOf(o,m),patch,{owner:o,month:m,updatedAt:Date.now()});(S.reports[o]=S.reports[o]||{})[m]=r;
+  const k=o+m;clearTimeout(repTimer[k]);
+  repTimer[k]=setTimeout(async()=>{
+    if(mode==="db"){try{await DB.doc("members/"+o+"/reports/"+m).set(clean(r))}catch(e){toast("Không lưu được báo cáo")}}else lsSave();
   },700);
 }
 
 /* ============ Trạng thái giao diện ============ */
-const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false};
-const TABS=[["home","Tổng quan"],["tasks","Công việc"],["cal","Lịch"],["remind","Nhắc việc"],["sum","Tổng kết tháng"]];
+const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false,who:"me"};
+const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"],["cal","Lịch"],["remind","Nhắc việc"]].concat(HEAD&&mode==="db"?[["team","Cả ban"]]:[],mode==="db"?[["inbox","Thông báo"]]:[],[["sum","Tổng kết tháng"]]);
+const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
+const inScope=o=>!HEAD||U.who==="all"||o===sc();
+const T=()=>S.tasks.filter(t=>inScope(t.owner));
+const myOwner=()=>(HEAD&&U.who!=="all"&&U.who!=="me")?U.who:ME;
+const owners=()=>[...new Set([...S.members,ME])];
+const inboxBadge=()=>HEAD?S.inbox.filter(x=>!x.read).length:S.inbox.filter(x=>x.owner===ME&&x.reply&&!x.replySeen).length;
+const secText=(m,k)=>{if(HEAD&&U.who==="all"){const a=owners().map(o=>{const x=repOf(o,m)[k];return x?"- "+wn(o)+": "+x:null}).filter(Boolean);return a.join("\n")||"(chưa nhập)"}return repOf(sc(),m)[k]||"(chưa nhập)"};
 
 /* ============ Logic nhắc việc ============ */
 function reminderOf(t){
@@ -203,9 +211,10 @@ function reminderOf(t){
   if(d<=lead)return{lv:"warn",d,txt:"Còn "+d+" ngày"};
   return null;
 }
-const allReminders=()=>S.tasks.map(t=>({t,r:reminderOf(t)})).filter(x=>x.r).sort((a,b)=>a.r.d-b.r.d||(b.t.important?1:0)-(a.t.important?1:0));
+const allReminders=()=>T().map(t=>({t,r:reminderOf(t)})).filter(x=>x.r).sort((a,b)=>a.r.d-b.r.d||(b.t.important?1:0)-(a.t.important?1:0));
 const sortTasks=(a,b)=>(b.important?1:0)-(a.important?1:0)||(a.status==="done")-(b.status==="done")||({high:0,med:1,low:2}[a.priority]-{high:0,med:1,low:2}[b.priority])||(a.due||"9").localeCompare(b.due||"9");
-const monthTasks=m=>S.tasks.filter(t=>t.month===m);
+const monthTasks=m=>T().filter(t=>t.month===m);
+const mineMonth=m=>S.tasks.filter(t=>t.owner===ME&&t.month===m);
 
 /* ============ Hiển thị ============ */
 function render(){
@@ -214,24 +223,28 @@ function render(){
   if(ae&&ae.dataset&&ae.dataset.keep!==undefined&&!$("#ov").classList.contains("on"))return; // đang gõ báo cáo
   $("#mlabel").textContent=mLabel(U.month);
   const rem=allReminders();
-  $("#tabs").innerHTML=TABS.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="remind"&&rem.length?`<span class="badge">${rem.length}</span>`:""}</button>`).join("");
-  const fn={home:vHome,tasks:vTasks,cal:vCal,remind:vRemind,sum:vSum}[U.tab];
+  const TB=tabsFor();if(!TB.some(x=>x[0]===U.tab))U.tab="home";
+  const ib=inboxBadge();
+  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="remind"&&rem.length?`<span class="badge">${rem.length}</span>`:""}${k==="inbox"&&ib?`<span class="badge">${ib}</span>`:""}</button>`).join("");
+  const w=$("#who");
+  if(HEAD&&mode==="db"){const sig=owners().map(o=>o+wn(o)).join("|");if(w.dataset.sig!==sig){w.dataset.sig=sig;w.innerHTML=`<option value="all">👥 Cả ban</option><option value="me">Của tôi</option>`+owners().filter(o=>o!==ME).map(o=>`<option value="${esc(o)}">${esc(wn(o))}</option>`).join("")}w.value=U.who;w.style.display=""}else w.style.display="none";
+  const fn={home:vHome,tasks:vTasks,cal:vCal,remind:vRemind,sum:vSum,team:vTeam,inbox:vInbox}[U.tab];
   $("#app").innerHTML=fn();
   document.title=(rem.length?"("+rem.length+") ":"")+"Kế hoạch công việc – Ban Pháp chế";
 }
 function taskCard(t,compact){
   const r=reminderOf(t);const p=t.progress||0;
   const due=t.due?`<span class="${r?(r.lv==="bad"?"due-bad":"due-warn"):""}">Hạn ${fdate(t.due)}${r?" · "+r.txt:""}</span>`:`<span>Chưa đặt hạn</span>`;
-  const na=(t.attachments||[]).length,nc=(t.checklist||[]),ncd=nc.filter(x=>x.done).length;
+  const nb=notifyBtn(t);const na=(t.attachments||[]).length,nc=(t.checklist||[]),ncd=nc.filter(x=>x.done).length;
   return `<div class="task ${t.important?"imp":""} ${t.status==="done"?"isdone":""}">
    ${compact?"":`<button class="star ${t.important?"on":""}" data-act="star" data-id="${t.id}" title="Đánh dấu ưu tiên">${t.important?"★":"☆"}</button>`}
    <div><div class="ttl" data-act="edit" data-id="${t.id}">${compact&&t.important?"★ ":""}${esc(t.title)}</div>
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
-     ${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
+     ${HEAD&&(U.who==="all"||U.tab==="team")?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
      ${na?`<span>📎 ${na}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
     ${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
    <div class="side"><select class="st" data-act="setst" data-id="${t.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
-    <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div></div></div>`;
+    <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div>${nb}</div></div>`;
 }
 function vHome(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
@@ -239,7 +252,7 @@ function vHome(){
   const over=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
   const imp=ts.filter(t=>t.important&&t.status!=="done");
   const rem=allReminders().slice(0,5);
-  const notes=S.notes.filter(n=>!n.done).sort((a,b)=>(b.level==="urgent")-(a.level==="urgent")||b.createdAt-a.createdAt);
+  const notes=S.notes.filter(n=>!n.done&&inScope(n.owner)).sort((a,b)=>(b.level==="urgent")-(a.level==="urgent")||b.createdAt-a.createdAt);
   const avg=ts.length?Math.round(ts.reduce((s,t)=>s+(t.status==="done"?100:t.progress||0),0)/ts.length):0;
   return `<div class="grid kpis" style="margin-bottom:12px">
    <div class="card kpi"><div class="v">${ts.length}</div><div class="l">Công việc trong tháng</div></div>
@@ -267,7 +280,7 @@ function filtered(){
   return monthTasks(U.month).filter(t=>(!U.fs||t.status===U.fs)&&(!U.fa||t.assignee===U.fa)&&(!U.fc||t.category===U.fc)&&(!U.fi||t.important)&&(!U.hideDone||t.status!=="done")&&(!q||(t.title+" "+(t.note||"")+" "+(t.assignee||"")).toLowerCase().includes(q))).sort(sortTasks);
 }
 function vTasks(){
-  const all=monthTasks(U.month);const people=[...new Set(S.tasks.map(t=>t.assignee).filter(Boolean))].sort();
+  const all=monthTasks(U.month);const people=[...new Set(T().map(t=>t.assignee).filter(Boolean))].sort();
   const list=filtered();
   const opt=(arr,sel,ph)=>`<option value="">${ph}</option>`+arr.map(([k,v])=>`<option value="${esc(k)}" ${sel===k?"selected":""}>${esc(v)}</option>`).join("");
   let body;
@@ -295,9 +308,9 @@ function vCal(){
   return `<div class="cal">${["T2","T3","T4","T5","T6","T7","CN"].map(x=>`<div class="h">${x}</div>`).join("")}${cells.join("")}</div>
   ${nodue.length?`<div class="card" style="margin-top:12px"><h3>Chưa đặt hạn</h3>${nodue.map(t=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${t.id}"><div class="tx">${esc(t.title)}</div></div>`).join("")}</div>`:""}`;
 }
-const monthsTasksAll=()=>S.tasks.filter(t=>t.due&&t.due.slice(0,7)===U.month);
+const monthsTasksAll=()=>T().filter(t=>t.due&&t.due.slice(0,7)===U.month);
 function vRemind(){
-  const rem=allReminders();const snoozed=S.tasks.filter(t=>t.snooze&&t.snooze>today()&&t.status!=="done");
+  const rem=allReminders();const snoozed=T().filter(t=>t.snooze&&t.snooze>today()&&t.status!=="done");
   const grp=[["Quá hạn / đến hạn hôm nay",rem.filter(x=>x.r.lv==="bad")],["Sắp đến hạn",rem.filter(x=>x.r.lv==="warn")]];
   return `<div class="alert info">Hệ thống nhắc theo hạn của từng công việc: mặc định nhắc trước <b>3 ngày</b> (chỉnh riêng trong từng công việc). Khi mở trang, các việc cần nhắc sẽ hiện ở đây và trên tab. Việc đã hoàn thành sẽ không còn được nhắc.</div>
   ${grp.map(([n,a])=>`<div class="card" style="margin-bottom:12px"><h3>${n} (${a.length})</h3>${a.length?a.map(x=>`<div class="task ${x.t.important?"imp":""}" style="grid-template-columns:1fr auto"><div><div class="ttl" data-act="edit" data-id="${x.t.id}">${x.t.important?"★ ":""}${esc(x.t.title)}</div><div class="meta"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b><span>Hạn ${fdate(x.t.due)}</span>${x.t.assignee?`<span>👤 ${esc(x.t.assignee)}</span>`:""}<span class="tag ${x.t.status}">${STATUS[x.t.status]}</span><span>${mLabel(x.t.month)}</span></div></div>
@@ -315,10 +328,10 @@ function stats(m){
   const overdue=open.filter(t=>t.due&&t.due<t0&&!t.carried);
   const pending=open.filter(t=>!t.carried);
   const group=f=>{const g={};ts.forEach(t=>{const k=f(t)||"(Chưa phân loại)";g[k]=g[k]||{n:0,d:0};g[k].n++;if(t.status==="done")g[k].d++});return Object.entries(g).sort((a,b)=>b[1].n-a[1].n)};
-  return{ts,done,open,late,onTime,overdue,pending,carried:open.filter(t=>t.carried),imp:ts.filter(t=>t.important),byCat:group(t=>t.category),byWho:group(t=>t.assignee),rate:ts.length?Math.round(done.length/ts.length*100):0};
+  return{ts,done,open,late,onTime,overdue,pending,carried:open.filter(t=>t.carried),imp:ts.filter(t=>t.important),byCat:group(t=>t.category),byWho:group(t=>HEAD&&U.who==="all"?wn(t.owner):t.assignee),rate:ts.length?Math.round(done.length/ts.length*100):0};
 }
 function buildReport(m){
-  const s=stats(m);const r=S.reports[m]||{};const L=[];
+  const s=stats(m);const L=[];
   const line=t=>`  - ${t.important?"[★] ":""}${t.title}${t.assignee?" ("+t.assignee+")":""}${t.due?" – hạn "+fdate(t.due):""}`;
   L.push("BÁO CÁO TỔNG KẾT CÔNG VIỆC "+mLabel(m).toUpperCase()+" – BAN PHÁP CHẾ","");
   L.push("I. TỔNG QUAN","- Tổng số công việc: "+s.ts.length,"- Hoàn thành: "+s.done.length+" ("+s.rate+"%) – đúng hạn: "+s.onTime.length+", trễ hạn: "+s.late.length,"- Chưa hoàn thành: "+s.open.length+" (quá hạn: "+s.overdue.length+", đã chuyển tháng sau: "+s.carried.length+")","- Công việc ưu tiên: "+s.imp.length+", đã hoàn thành "+s.imp.filter(t=>t.status==="done").length,"");
@@ -326,13 +339,13 @@ function buildReport(m){
   L.push("III. KẾT QUẢ THEO NGƯỜI PHỤ TRÁCH");s.byWho.forEach(([k,v])=>L.push("- "+k+": "+v.d+"/"+v.n+" hoàn thành"));L.push("");
   L.push("IV. CÔNG VIỆC ĐÃ HOÀN THÀNH ("+s.done.length+")");s.done.sort(sortTasks).forEach(t=>L.push(line(t)));if(!s.done.length)L.push("  (không có)");L.push("");
   L.push("V. CÔNG VIỆC CHƯA HOÀN THÀNH ("+s.open.length+")");s.open.sort(sortTasks).forEach(t=>L.push(line(t)+" – "+STATUS[t.status]+", "+(t.progress||0)+"%"+(t.carried?" → đã chuyển sang "+mLabel(t.carried):"")));if(!s.open.length)L.push("  (không có)");L.push("");
-  L.push("VI. NỘI DUNG NỔI BẬT",r.highlights||"(chưa nhập)","","VII. KHÓ KHĂN, VƯỚNG MẮC",r.issues||"(chưa nhập)","","VIII. ĐỀ XUẤT, KIẾN NGHỊ",r.proposals||"(chưa nhập)","","IX. KẾ HOẠCH TRỌNG TÂM THÁNG SAU",r.nextPlan||"(chưa nhập)");
+  L.push("VI. NỘI DUNG NỔI BẬT",secText(m,"highlights"),"","VII. KHÓ KHĂN, VƯỚNG MẮC",secText(m,"issues"),"","VIII. ĐỀ XUẤT, KIẾN NGHỊ",secText(m,"proposals"),"","IX. KẾ HOẠCH TRỌNG TÂM THÁNG SAU",secText(m,"nextPlan"));
   return L.join("\n");
 }
 function vSum(){
-  const m=U.month;const s=stats(m);const r=S.reports[m]||{};const nm=addMonth(m,1);
+  const m=U.month;const s=stats(m);const nm=addMonth(m,1);const allv=HEAD&&U.who==="all";const own=allv?null:sc();const r=own?repOf(own,m):{};const ro=own!==ME;
   const barRows=a=>a.length?`<table class="t">${a.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="width:45%"><div class="bar ok"><i style="width:${v.n?Math.round(v.d/v.n*100):0}%"></i></div></td><td style="text-align:right;white-space:nowrap">${v.d}/${v.n}</td></tr>`).join("")}</table>`:`<div class="mut">Chưa có dữ liệu.</div>`;
-  const ta=(k,l,ph)=>`<label class="mut" style="display:block;margin-top:8px">${l}</label><textarea class="big" data-keep data-rf="${k}" placeholder="${ph}">${esc(r[k]||"")}</textarea>`;
+  const ta=(k,l,ph)=>allv?"":`<label class="mut" style="display:block;margin-top:8px">${l}</label><textarea class="big" data-keep data-rf="${k}" ${ro?"readonly":""} placeholder="${ph}">${esc(r[k]||"")}</textarea>`;
   return `<div class="grid kpis" style="margin-bottom:12px">
    <div class="card kpi"><div class="v">${s.ts.length}</div><div class="l">Tổng công việc</div></div>
    <div class="card kpi"><div class="v" style="color:var(--ok)">${s.rate}%</div><div class="l">Tỷ lệ hoàn thành (${s.done.length}/${s.ts.length})</div></div>
@@ -344,8 +357,8 @@ function vSum(){
    <div class="card"><h3>Theo người phụ trách</h3>${barRows(s.byWho)}</div></div>
   <div class="card" style="margin-bottom:12px"><h3>Việc tồn đọng cuối tháng (${s.open.length})</h3>
    ${s.open.length?s.open.sort(sortTasks).map(t=>taskCard(t)).join(""):`<div class="mut">Không có việc tồn – tất cả đã hoàn thành 🎉</div>`}
-   ${s.pending.length?`<div style="margin-top:8px"><button class="btn pri" data-act="carry">↪ Chuyển ${s.pending.length} việc chưa xong sang ${mLabel(nm)}</button> <span class="mut">(tạo bản sao ở tháng sau, giữ nguyên lịch sử tháng này)</span></div>`:""}</div>
-  <div class="card" style="margin-bottom:12px"><h3>Nhận xét của ban – ${mLabel(m)}</h3>
+   ${s.pending.length&&!allv?`<div style="margin-top:8px"><button class="btn pri" data-act="carry">↪ Chuyển ${s.pending.length} việc chưa xong sang ${mLabel(nm)}</button> <span class="mut">(tạo bản sao ở tháng sau, giữ nguyên lịch sử tháng này)</span></div>`:""}</div>
+  <div class="card" style="margin-bottom:12px"><h3>Nhận xét ${allv?"của từng thành viên":"của "+esc(wn(own))} – ${mLabel(m)}</h3>${allv?memberComments(m):""}
    ${ta("highlights","Nội dung nổi bật, kết quả đạt được","Các vụ việc, hợp đồng, dự án quan trọng đã hoàn thành…")}
    ${ta("issues","Khó khăn, vướng mắc","…")}
    ${ta("proposals","Đề xuất, kiến nghị","…")}
@@ -355,13 +368,60 @@ function vSum(){
    <pre class="rep" id="rep">${esc(buildReport(m))}</pre></div>`;
 }
 
+/* ============ Thông báo, cả ban ============ */
+let NF=null;
+function notifyBtn(t){
+  if(mode!=="db"||HEAD||t.owner!==ME||(t.status!=="review"&&t.status!=="blocked"))return"";
+  const n=S.inbox.filter(x=>x.taskId===t.id).length;
+  return `<button class="btn sm" data-act="notify" data-id="${t.id}">🔔 ${n?"Gửi thêm":"Báo trưởng ban"}</button>${n?`<span class="mut" style="font-size:11px">đã báo ${n} lần</span>`:""}`;
+}
+function openNotify(id){
+  const t=find(id);if(!t)return;NF=t;D=null;
+  $("#modal").innerHTML=`<h2>🔔 Gửi thông báo cho trưởng ban</h2><p><b>${esc(t.title)}</b><br><span class="tag ${t.status}">${STATUS[t.status]}</span></p>
+   <label class="mut">Nội dung (nêu rõ cần trưởng ban duyệt hoặc hỗ trợ điều gì)</label>
+   <textarea class="big" id="nf_text" placeholder="${t.status==="blocked"?"VD: Đang vướng vì chưa có phản hồi của đối tác, cần trưởng ban hỗ trợ…":"VD: Đã hoàn thiện dự thảo, đề nghị trưởng ban xem xét…"}"></textarea>
+   <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-act="close" type="button">Để sau</button><button class="btn pri" data-act="nfsend" type="button">Gửi thông báo</button></div>`;
+  $("#ov").classList.add("on");setTimeout(()=>$("#nf_text").focus(),30);
+}
+function vInbox(){
+  const msgs=S.inbox.filter(x=>HEAD||x.owner===ME).sort((a,b)=>b.createdAt-a.createdAt);
+  const when=v=>v?new Date(v).toLocaleString("vi-VN"):"";
+  const item=x=>{const t=find(x.taskId);return `<div class="card" style="margin-bottom:10px;${HEAD&&!x.read?"border-left:4px solid var(--bad)":""}">
+   <div class="row" style="justify-content:space-between"><div><b>${HEAD?esc(wn(x.owner))+" · ":""}${esc(x.taskTitle)}</b> <span class="tag ${esc(x.taskStatus)}">${esc(STATUS[x.taskStatus]||"")}</span></div><span class="mut" style="font-size:12px">${when(x.createdAt)}</span></div>
+   <div style="white-space:pre-wrap;margin:6px 0">${x.text?esc(x.text):'<span class="mut">(không có nội dung)</span>'}</div>
+   <div class="row">${t?`<button class="btn sm" data-act="edit" data-id="${t.id}">Mở công việc</button>`:""}${!HEAD?`<span class="mut" style="font-size:12px">${x.read?"✓ Trưởng ban đã xem":"Chưa xem"}</span>`:""}</div>
+   ${x.reply?`<div class="note" style="margin-top:8px"><div class="tx"><b>Phản hồi của trưởng ban:</b> ${esc(x.reply)}<div class="mut" style="font-size:11px">${when(x.repliedAt)}</div></div>${!HEAD&&!x.replySeen?`<button class="btn sm" data-act="inseen" data-id="${x.id}">Đã đọc</button>`:""}</div>`:""}
+   ${HEAD?`<div style="margin-top:8px"><textarea class="big" style="min-height:56px" data-keep id="rp_${x.id}" placeholder="Phản hồi cho thành viên…"></textarea><div class="row" style="margin-top:6px"><button class="btn pri sm" data-act="inreply" data-id="${x.id}">Gửi phản hồi</button>${!x.read?`<button class="btn sm" data-act="inread" data-id="${x.id}">Đánh dấu đã xem</button>`:`<span class="mut" style="font-size:12px">✓ Đã xem</span>`}</div></div>`:""}</div>`};
+  return `<div class="alert info">${HEAD?"Thông báo thành viên gửi khi công việc ở trạng thái <b>Chờ duyệt</b> hoặc <b>Vướng mắc</b>. Bạn có thể phản hồi trực tiếp, thành viên sẽ thấy ngay.":"Khi công việc chuyển sang <b>Chờ duyệt</b> hoặc <b>Vướng mắc</b>, bạn có thể bấm “Báo trưởng ban” trên công việc đó. Tại đây bạn xem các thông báo đã gửi và phản hồi của trưởng ban."}</div>${msgs.length?msgs.map(item).join(""):'<div class="card empty">Chưa có thông báo nào.</div>'}`;
+}
+function vTeam(){
+  const m=U.month;
+  const rows=owners().map(o=>{
+    const ts=S.tasks.filter(t=>t.owner===o&&t.month===m);const d=ts.filter(t=>t.status==="done").length;
+    const ov=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
+    const rv=ts.filter(t=>t.status==="review").length,bl=ts.filter(t=>t.status==="blocked").length;
+    const avg=ts.length?Math.round(ts.reduce((a,t)=>a+(t.status==="done"?100:t.progress||0),0)/ts.length):0;
+    const un=S.inbox.filter(x=>x.owner===o&&!x.read).length;
+    return `<tr data-act="pick" data-id="${esc(o)}" style="cursor:pointer"><td><b>${esc(wn(o))}</b>${o===ME?" (tôi)":""}</td><td>${ts.length}</td><td>${d}</td><td style="min-width:90px"><div class="bar"><i style="width:${avg}%"></i></div></td><td>${avg}%</td><td class="${ov?"due-bad":""}">${ov}</td><td>${rv}</td><td class="${bl?"due-bad":""}">${bl}</td><td>${un?`<span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px">${un}</span>`:""}</td></tr>`}).join("");
+  const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(t.status==="blocked"||t.status==="review"||(reminderOf(t)&&reminderOf(t).d<0))).sort(sortTasks);
+  return `<div class="card" style="margin-bottom:12px"><h3>Tiến độ từng thành viên – ${mLabel(m)}</h3>
+   <div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Xong</th><th>Tiến độ</th><th></th><th>Quá hạn</th><th>Chờ duyệt</th><th>Vướng mắc</th><th>Thông báo mới</th></tr>${rows}</table></div>
+   <div class="mut" style="font-size:12px;margin-top:6px">Bấm vào một dòng để xem chi tiết công việc của thành viên đó. Thành viên chỉ hiện ở đây sau khi đã mở trang ít nhất một lần.</div></div>
+   <div class="card"><h3>⚠ Cần trưởng ban chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc chờ duyệt, vướng mắc hay quá hạn.</div>'}</div>`;
+}
+function memberComments(m){
+  const k=[["highlights","Nổi bật"],["issues","Khó khăn"],["proposals","Đề xuất"],["nextPlan","Kế hoạch tháng sau"]];
+  const out=owners().map(o=>{const r=repOf(o,m);const parts=k.filter(([f])=>r[f]).map(([f,l])=>`<div><span class="mut">${l}:</span> <span style="white-space:pre-wrap">${esc(r[f])}</span></div>`).join("");return parts?`<div class="note"><div class="tx"><b>${esc(wn(o))}</b>${parts}</div></div>`:""}).join("");
+  return out||'<div class="mut">Chưa có thành viên nào nhập nhận xét tháng này.</div>';
+}
+
 /* ============ Hộp thoại công việc ============ */
 let D=null;
 function openTask(id){
   const t=id?S.tasks.find(x=>x.id===id):null;
-  D=t?clean(t):{id:uid("t"),title:"",month:U.month,category:"",assignee:"",priority:"med",important:false,status:"todo",progress:0,due:"",remindDays:3,note:"",checklist:[],attachments:[],createdAt:Date.now()};
+  D=t?clean(t):{id:uid("t"),owner:myOwner(),title:"",month:U.month,category:"",assignee:(NAMES[myOwner()]||""),priority:"med",important:false,status:"todo",progress:0,due:"",remindDays:3,note:"",checklist:[],attachments:[],createdAt:Date.now()};
   D._new=!t;
-  const people=[...new Set(S.tasks.map(x=>x.assignee).filter(Boolean))];
+  const people=[...new Set(T().map(x=>x.assignee).filter(Boolean))];
   $("#modal").innerHTML=`<h2>${t?"Chi tiết công việc":"Thêm công việc – "+mLabel(D.month)}</h2>
   <div class="f">
    <label class="w">Tên công việc *<input id="f_title" value="${esc(D.title)}" placeholder="VD: Thẩm định hợp đồng thuê văn phòng…"></label>
@@ -428,6 +488,7 @@ async function saveTask(){
   if(D.due&&D.month!==D.due.slice(0,7)&&D._new&&!$("#f_month").dataset.t){}
   const o=D;delete o._new;D=null;$("#ov").classList.remove("on");
   U.month=o.month;await save("tasks",o);toast("Đã lưu công việc");
+  if(o.owner===ME&&!HEAD&&mode==="db"&&(o.status==="review"||o.status==="blocked")&&(!old||old.status!==o.status))openNotify(o.id);
 }
 
 /* ============ Hành động ============ */
@@ -448,14 +509,14 @@ function copyText(t){
 function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("Đã sao chép")}catch(e){toast("Hãy chọn và sao chép thủ công")}a.remove()}
 function csvOf(m){
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const rows=[["Công việc","Nhóm việc","Người phụ trách","Ưu tiên","Quan trọng","Trạng thái","Tiến độ %","Hạn","Ngày hoàn thành","Ghi chú","Số tài liệu"]];
-  monthTasks(m).sort(sortTasks).forEach(t=>rows.push([t.title,t.category,t.assignee,PRI[t.priority],t.important?"Có":"",STATUS[t.status],t.progress||0,t.due,t.doneAt?t.doneAt.slice(0,10):"",t.note,(t.attachments||[]).length]));
+  const rows=[["Thành viên","Công việc","Nhóm việc","Người phụ trách","Ưu tiên","Quan trọng","Trạng thái","Tiến độ %","Hạn","Ngày hoàn thành","Ghi chú","Số tài liệu"]];
+  monthTasks(m).sort(sortTasks).forEach(t=>rows.push([wn(t.owner),t.title,t.category,t.assignee,PRI[t.priority],t.important?"Có":"",STATUS[t.status],t.progress||0,t.due,t.doneAt?t.doneAt.slice(0,10):"",t.note,(t.attachments||[]).length]));
   return "﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n");
 }
 function docOf(m){
-  const s=stats(m);const r=S.reports[m]||{};const tr=a=>a.map(t=>`<tr><td>${esc(t.important?"★ ":"")}${esc(t.title)}</td><td>${esc(t.assignee||"")}</td><td>${fdate(t.due)}</td><td>${STATUS[t.status]}</td><td>${t.progress||0}%</td></tr>`).join("");
+  const s=stats(m);const tr=a=>a.map(t=>`<tr><td>${esc(t.important?"★ ":"")}${esc(t.title)}</td><td>${esc(t.assignee||"")}</td><td>${fdate(t.due)}</td><td>${STATUS[t.status]}</td><td>${t.progress||0}%</td></tr>`).join("");
   const tb=(a)=>`<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%"><tr><th>Công việc</th><th>Phụ trách</th><th>Hạn</th><th>Trạng thái</th><th>Tiến độ</th></tr>${tr(a)||"<tr><td colspan=5>(không có)</td></tr>"}</table>`;
-  const p=k=>`<p>${esc(r[k]||"(chưa nhập)").replace(/\n/g,"<br>")}</p>`;
+  const p=k=>`<p>${esc(secText(m,k)).replace(/\n/g,"<br>")}</p>`;
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Báo cáo ${esc(mLabel(m))}</title></head><body style="font-family:'Times New Roman';font-size:13pt">
   <h2 style="text-align:center">BÁO CÁO TỔNG KẾT CÔNG VIỆC ${esc(mLabel(m).toUpperCase())}<br>BAN PHÁP CHẾ</h2>
   <h3>I. Tổng quan</h3><ul><li>Tổng số công việc: ${s.ts.length}</li><li>Hoàn thành: ${s.done.length} (${s.rate}%) – đúng hạn ${s.onTime.length}, trễ hạn ${s.late.length}</li><li>Chưa hoàn thành: ${s.open.length} (quá hạn ${s.overdue.length}, chuyển tháng sau ${s.carried.length})</li><li>Công việc ưu tiên: ${s.imp.length}, hoàn thành ${s.imp.filter(t=>t.status==="done").length}</li></ul>
@@ -476,7 +537,7 @@ async function carryOver(){
   toast("Đã chuyển "+s.pending.length+" việc sang "+mLabel(nm));
 }
 async function addTemplate(){
-  const have=new Set(monthTasks(U.month).map(t=>t.title));let n=0;
+  const have=new Set(mineMonth(U.month).map(t=>t.title));let n=0;
   for(const [title,category,priority] of TEMPLATE){
     if(have.has(title))continue;n++;
     const [y,mo]=U.month.split("-").map(Number);const last=new Date(y,mo,0).getDate();
@@ -485,7 +546,7 @@ async function addTemplate(){
   toast(n?"Đã thêm "+n+" việc định kỳ (hạn cuối tháng – hãy chỉnh lại theo thực tế)":"Các việc mẫu đã có sẵn");
 }
 async function copyPrev(){
-  const pm=addMonth(U.month,-1);const list=monthTasks(pm).filter(t=>t.status!=="done"&&!t.carried);
+  const pm=addMonth(U.month,-1);const list=mineMonth(pm).filter(t=>t.status!=="done"&&!t.carried);
   for(const t of list){const c=clean(t);c.id=uid("t");c.month=U.month;c.carriedFrom=pm;c.carried=null;c.doneAt=null;c.createdAt=Date.now();await save("tasks",c)}
   toast("Đã sao chép "+list.length+" việc");
 }
@@ -518,6 +579,12 @@ document.addEventListener("click",async e=>{
     case"tpl":addTemplate();break;
     case"copyprev":copyPrev();break;
     case"carry":carryOver();break;
+    case"notify":openNotify(id);break;
+    case"nfsend":{const t=NF&&NF.id;const x=find(t);if(!x)break;const v=$("#nf_text").value.trim();NF=null;$("#ov").classList.remove("on");await save("inbox",{id:uid("m"),owner:ME,taskId:x.id,taskTitle:x.title,taskStatus:x.status,text:v,createdAt:Date.now(),read:false,reply:""});toast("Đã gửi thông báo cho trưởng ban");break}
+    case"inreply":{const x=S.inbox.find(i=>i.id===id);const v=$("#rp_"+id).value.trim();if(!x||!v){toast("Hãy nhập nội dung phản hồi");break}const c=clean(x);c.reply=v;c.repliedAt=Date.now();c.read=true;c.replySeen=false;save("inbox",c);toast("Đã gửi phản hồi");break}
+    case"inread":{const x=S.inbox.find(i=>i.id===id);if(x){const c=clean(x);c.read=true;save("inbox",c)}break}
+    case"inseen":{const x=S.inbox.find(i=>i.id===id);if(x){const c=clean(x);c.replySeen=true;save("inbox",c)}break}
+    case"pick":U.who=id;U.tab="tasks";render();break;
     case"repcopy":copyText(buildReport(U.month));break;
     case"repdoc":download("Bao-cao-"+U.month+".doc",docOf(U.month),"application/msword");break;
     case"repcsv":download("Cong-viec-"+U.month+".csv",csvOf(U.month),"text/csv;charset=utf-8");break;
@@ -525,14 +592,15 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset&&el.dataset.act;
-  if(a==="setst"){const t=find(el.dataset.id);if(t){const c=clean(t);applyStatus(c,el.value);save("tasks",c)}}
+  if(a==="setst"){const t=find(el.dataset.id);if(t){const c=clean(t);const was=c.status;applyStatus(c,el.value);save("tasks",c);if(c.owner===ME&&!HEAD&&mode==="db"&&was!==c.status&&(c.status==="review"||c.status==="blocked"))openNotify(c.id)}}
+  else if(a==="who"){U.who=el.value;render()}
   else if(a==="fs"){U.fs=el.value;render()}else if(a==="fa"){U.fa=el.value;render()}else if(a==="fc"){U.fc=el.value;render()}
   else if(a==="fi"){U.fi=el.checked;render()}else if(a==="fh"){U.hideDone=el.checked;render()}
 });
 document.addEventListener("input",e=>{
   const el=e.target;
   if(el.id==="q"){U.q=el.value;const p=el.selectionStart;render();const n=$("#q");if(n){n.focus();n.setSelectionRange(p,p)}}
-  else if(el.dataset&&el.dataset.rf){saveReport(U.month,{[el.dataset.rf]:el.value});const r=$("#rep");if(r)r.textContent=buildReport(U.month)}
+  else if(el.dataset&&el.dataset.rf){saveReport(sc(),U.month,{[el.dataset.rf]:el.value});const r=$("#rep");if(r)r.textContent=buildReport(U.month)}
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.id==="nt"){e.preventDefault();const v=e.target.value.trim();if(v)save("notes",{id:uid("n"),text:v,level:$("#nl").value,done:false,createdAt:Date.now()})}
@@ -541,22 +609,38 @@ document.addEventListener("keydown",e=>{
 $("#ov").addEventListener("mousedown",e=>{if(e.target.id==="ov"&&D&&!D.title&&!D.note){D=null;$("#ov").classList.remove("on")}});
 
 /* ============ Khởi động ============ */
-function startLocal(msg){mode="local";lsLoad();ready=true;setSync(msg||"Lưu trên trình duyệt này");render();remindToast()}
-function remindToast(){const n=allReminders().length;if(n)setTimeout(()=>toast("⏰ Có "+n+" công việc cần nhắc – xem tab “Nhắc việc”"),600)}
+function startLocal(msg){mode="local";ME="local";HEAD=false;lsLoad();ready=true;setSync(msg||"Lưu trên trình duyệt này");render();remindToast()}
+function remindToast(){const n=allReminders().length,b=inboxBadge();if(n||b)setTimeout(()=>toast((n?"⏰ "+n+" công việc cần nhắc. ":"")+(b?"✉ "+b+" thông báo mới.":"")),600)}
+async function resolveNames(){
+  if(!USER)return;try{const ids=owners();const ps=await USER.profiles(ids);ids.forEach(i=>{const n=ps&&ps[i]&&ps[i].name;if(n)NAMES[i]=n});
+    setSync((HEAD?"Trưởng ban":"Thành viên")+(NAMES[ME]?" – "+NAMES[ME]:"")+" · dữ liệu tự động đồng bộ");render()}catch(e){}
+}
 render();
 (async function boot(){
-  let timer=setTimeout(()=>{if(!ready)startLocal("Không kết nối được kho dữ liệu chung – đang lưu trên trình duyệt này")},10000);
+  let timer=setTimeout(()=>{if(!ready)startLocal("Không kết nối được kho dữ liệu chung – đang lưu trên trình duyệt này")},12000);
   try{
     if(window.claude&&claude.use){
-      const [db,as,dl]=await Promise.all([claude.use("db").catch(()=>null),claude.use("assets").catch(()=>null),claude.use("downloads").catch(()=>null)]);
-      ASSETS=as;DL=dl;
-      if(db){
-        DB=db;mode="db";let got={t:false,n:false,r:false};
-        const chk=()=>{if(got.t&&got.n&&got.r&&!ready){ready=true;clearTimeout(timer);setSync("Dữ liệu dùng chung – tự động đồng bộ");render();remindToast()}else if(ready)render()};
+      const [db,as,dl,us]=await Promise.all([claude.use("db").catch(()=>null),claude.use("assets").catch(()=>null),claude.use("downloads").catch(()=>null),claude.use("user").catch(()=>null)]);
+      ASSETS=as;DL=dl;USER=us;
+      if(db&&us){
+        DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());U.who=HEAD?"all":"me";
+        let first=0;const NEED=4;
         const fail=e=>{if(!ready){clearTimeout(timer);startLocal("Không đọc được kho dữ liệu chung – đang lưu trên trình duyệt này")}};
-        db.collection("tasks").onSnapshot(s=>{S.tasks=s.docs.map(d=>d.data());got.t=true;chk()},fail);
-        db.collection("notes").onSnapshot(s=>{S.notes=s.docs.map(d=>d.data());got.n=true;chk()},fail);
-        db.collection("reports").onSnapshot(s=>{const o={};s.docs.forEach(d=>{o[d.id]=d.data()});S.reports=o;got.r=true;chk()},fail);
+        const subs={};
+        const subOwner=o=>{
+          if(subs[o])return;subs[o]=1;
+          const mk=(path,apply)=>{let fired=false;DB.collection(path).onSnapshot(sn=>{apply(sn.docs.map(d=>({d:d.data(),id:d.id})));
+            if(o===ME&&!fired){fired=true;first++}
+            if(!ready&&first>=NEED){ready=true;clearTimeout(timer);setSync((HEAD?"Trưởng ban":"Thành viên")+" · dữ liệu tự động đồng bộ");render();remindToast();resolveNames()}else if(ready)render()},fail)};
+          mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
+          mk("members/"+o+"/notes",a=>{S.notes=S.notes.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
+          mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
+          mk("inbox/"+o+"/msgs",a=>{S.inbox=S.inbox.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
+        };
+        subOwner(ME);
+        try{const me=await DB.doc("members/"+ME).get();if(!me.exists)await DB.doc("members/"+ME).set({uid:ME,joinedAt:Date.now()})}catch(e){}
+        if(HEAD)DB.collection("members").onSnapshot(sn=>{S.members=sn.docs.map(d=>d.id);S.members.forEach(subOwner);resolveNames()},()=>{});
+        resolveNames();
         return;
       }
     }
