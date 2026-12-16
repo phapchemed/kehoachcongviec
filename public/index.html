@@ -7,12 +7,12 @@
 <meta name="claude:search" content="Ứng dụng quản lý kế hoạch và theo dõi tiến độ công việc hàng tháng cho ban pháp chế. Thêm công việc, đính kèm tài liệu, đặt nhắc việc theo hạn, ghim ghi chú quan trọng và lập báo cáo tổng kết cuối tháng. Giao diện tiếng Việt dạng bảng công việc, kanban và lịch tháng.">
 <style>
 :root{
-  --bg:#f8f6fc;--card:#fff;--ink:#2f2a3d;--mut:#7d7791;--line:#ece7f4;--pri:#b3a6f2;--pri-ink:#2a2147;
-  --ok:#3f9f72;--warn:#d4902f;--bad:#cf5470;--info:#4f9fd0;--soft:#f2eefa;--side:#f1ecfa;--side-ink:#4d4666;--rad:16px;
+  --bg:#f4f8fd;--card:#fff;--ink:#26354a;--mut:#74869c;--line:#e1eaf4;--pri:#9ec9f2;--pri-ink:#12365c;
+  --ok:#3f9f72;--warn:#d4902f;--bad:#cf5470;--info:#3f8fcf;--soft:#ebf3fb;--side:#e8f1fb;--side-ink:#3e5673;--rad:16px;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#1a1725;--card:#232035;--ink:#ece8f7;--mut:#a69fbb;--line:#352f49;--pri:#b7aaf4;--pri-ink:#1e1735;
-  --ok:#78d4a3;--warn:#e8b563;--bad:#f08aa0;--info:#7ec0ea;--soft:#2c2840;--side:#14111e;--side-ink:#c9c2de;}}
+  --bg:#101a27;--card:#182535;--ink:#e6eef8;--mut:#9bb0c6;--line:#27384d;--pri:#8ec1f0;--pri-ink:#0b2037;
+  --ok:#78d4a3;--warn:#e8b563;--bad:#f08aa0;--info:#7ec0ea;--soft:#1f2f43;--side:#0c1521;--side-ink:#bcd0e4;}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -58,7 +58,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 40px}
 }
 .grid{display:grid;gap:12px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-shadow:0 2px 8px rgba(120,100,180,.07)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-shadow:0 2px 8px rgba(60,110,170,.08)}
 .card h3{margin:0 0 8px;font-size:14px}
 .kpi .v{font-size:26px;font-weight:700;line-height:1.1}
 .kpi .l{color:var(--mut);font-size:12px}
@@ -68,7 +68,7 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 40px}
 .bar.ok i{background:var(--ok)}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:var(--soft);color:var(--mut);white-space:nowrap}
 .tag.todo{background:var(--soft)}
-.tag.doing{background:#dcebfa;color:#2f6aa3}
+.tag.doing{background:#d6e8fa;color:#2a6399}
 .tag.review{background:#efe3fa;color:#7b3fa0}
 .tag.done{background:#d8f3e5;color:#2c7d57}
 .tag.blocked{background:#fbdde3;color:#a8344c}
@@ -103,7 +103,7 @@ select.st{border:1px solid var(--line);background:var(--card);border-radius:6px;
 .cal .d .dh{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
 .cal .d b{font-size:12px;color:var(--mut)}
 .cal .d .lu{font-size:10px;color:var(--mut);opacity:.85;white-space:nowrap}
-.cal .d .lu.f{color:#7a68d6;font-weight:700;opacity:1}
+.cal .d .lu.f{color:#2f7fc4;font-weight:700;opacity:1}
 .cal .d .hol{font-size:10px;color:var(--bad);font-weight:600;line-height:1.2;margin-top:1px}
 .cal .it{font-size:11px;padding:1px 5px;margin-top:2px;border-radius:4px;background:var(--soft);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal .it.imp{background:#fbe0de;color:#a52b24}.cal .it.fin{text-decoration:line-through;opacity:.6}
@@ -351,7 +351,7 @@ function taskCard(t,compact){
     <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div>${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
-const vHomeCal=()=>annCard()+(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)} <small class="mut" style="font-weight:400;font-size:12px">· ${lunarSpan(U.month)} · số nhỏ là ngày âm lịch, màu tím là mùng 1 âm</small></h3>`+vCal();
+const vHomeCal=()=>annCard()+(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)} <small class="mut" style="font-weight:400;font-size:12px">· ${lunarSpan(U.month)} · số nhỏ là ngày âm lịch, màu xanh dương là mùng 1 âm</small></h3>`+vCal();
 const vNotice=()=>vRemind();
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
