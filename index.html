@@ -191,7 +191,7 @@ function saveReport(o,m,patch){
 
 /* ============ Trạng thái giao diện ============ */
 const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false,who:"me"};
-const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"],["cal","Lịch"],["remind","Nhắc việc"]].concat(HEAD&&mode==="db"?[["team","Cả ban"]]:[],mode==="db"?[["inbox","Thông báo"]]:[],[["sum","Tổng kết tháng"]]);
+const tabsFor=()=>[["home","Tổng quan & lịch"],["tasks","Công việc"]].concat(HEAD&&mode==="db"?[["team","Cả ban"]]:[],[["notice",mode==="db"?"Nhắc việc & thông báo":"Nhắc việc"],["sum","Tổng kết tháng"]]);
 const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
 const inScope=o=>!HEAD||U.who==="all"||o===sc();
 const T=()=>S.tasks.filter(t=>inScope(t.owner));
@@ -225,10 +225,10 @@ function render(){
   const rem=allReminders();
   const TB=tabsFor();if(!TB.some(x=>x[0]===U.tab))U.tab="home";
   const ib=inboxBadge();
-  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="remind"&&rem.length?`<span class="badge">${rem.length}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}${k==="inbox"&&ib?`<span class="badge">${ib}</span>`:""}</button>`).join("");
+  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="notice"&&(rem.length+ib)?`<span class="badge">${rem.length+ib}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}</button>`).join("");
   const w=$("#who");
   if(HEAD&&mode==="db"){const sig=owners().map(o=>o+wn(o)).join("|");if(w.dataset.sig!==sig){w.dataset.sig=sig;w.innerHTML=`<option value="all">👥 Cả ban</option><option value="me">Của tôi</option>`+owners().filter(o=>o!==ME).map(o=>`<option value="${esc(o)}">${esc(wn(o))}</option>`).join("")}w.value=U.who;w.style.display=""}else w.style.display="none";
-  const fn={home:vHome,tasks:vTasks,cal:vCal,remind:vRemind,sum:vSum,team:vTeam,inbox:vInbox}[U.tab];
+  const fn={home:vHomeCal,tasks:vTasks,notice:vNotice,sum:vSum,team:vTeam}[U.tab];
   $("#app").innerHTML=fn();
   document.title=(rem.length?"("+rem.length+") ":"")+"Kế hoạch công việc – Ban Pháp chế";
 }
@@ -247,6 +247,8 @@ function taskCard(t,compact){
     <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div>${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
+const vHomeCal=()=>vHome()+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)}</h3>`+vCal();
+const vNotice=()=>`<h3 style="margin:0 0 8px">⏰ Nhắc việc</h3>`+vRemind()+(mode==="db"?`<h3 style="margin:20px 0 8px">✉ Thông báo${inboxBadge()?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:12px">${inboxBadge()}</span>`:""}</h3>`+vInbox():"");
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
   const pct=ts.length?Math.round(done/ts.length*100):0;
@@ -270,7 +272,7 @@ function vHome0(){
      ${notes.length?notes.map(n=>`<div class="note ${n.level==="urgent"?"urgent":""}"><div class="tx">${n.level==="urgent"?"🔴 ":"🟡 "}${esc(n.text)}<div class="mut" style="font-size:11px">${new Date(n.createdAt).toLocaleDateString("vi-VN")}</div></div><button class="btn sm" data-act="notedone" data-id="${n.id}" title="Đã xử lý">✓ Xong</button><button class="btn sm danger" data-act="notedel" data-id="${n.id}" title="Xoá">✕</button></div>`).join(""):`<div class="mut">Chưa có ghi chú ghim.</div>`}
     </div>
     <div class="card"><h3>⏰ Sắp đến hạn / quá hạn</h3>
-     ${rem.length?rem.map(x=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${x.t.id}"><div class="tx"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b> · ${x.t.important?"★ ":""}${esc(x.t.title)}<div class="mut" style="font-size:12px">${esc(x.t.assignee||"")} ${x.t.due?"· hạn "+fdate(x.t.due):""}</div></div></div>`).join("")+(allReminders().length>5?`<button class="btn sm" data-act="tab" data-v="remind">Xem tất cả (${allReminders().length})</button>`:""):`<div class="mut">Không có việc nào cần nhắc 🎉</div>`}
+     ${rem.length?rem.map(x=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${x.t.id}"><div class="tx"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b> · ${x.t.important?"★ ":""}${esc(x.t.title)}<div class="mut" style="font-size:12px">${esc(x.t.assignee||"")} ${x.t.due?"· hạn "+fdate(x.t.due):""}</div></div></div>`).join("")+(allReminders().length>5?`<button class="btn sm" data-act="tab" data-v="notice">Xem tất cả (${allReminders().length})</button>`:""):`<div class="mut">Không có việc nào cần nhắc 🎉</div>`}
     </div>
     <div class="card" style="grid-column:1/-1"><h3>★ Công việc ưu tiên chưa hoàn thành – ${mLabel(U.month)}</h3>
      ${imp.length?imp.sort(sortTasks).map(t=>taskCard(t)).join(""):`<div class="mut">Chưa có việc nào được đánh dấu ưu tiên (bấm ☆ ở mỗi công việc).</div>`}</div>
