@@ -36,6 +36,12 @@ Mở http://localhost:3000, đăng nhập thử bằng ID `1` (trưởng ban) ho
 ## Thông báo chung gửi sang Telegram
 Khi trưởng ban đăng thông báo chung và tick "📨 Gửi sang Telegram", bot nhắn riêng cho từng thành viên. Bot chỉ nhắn được cho người **đã cho phép** (tick đồng ý khi đăng nhập bằng Telegram) hoặc **đã mở bot và bấm Start**. Người chưa được sẽ hiện tên trong mục "chưa gửi được" dưới thông báo. Biến tùy chọn `APP_URL` đặt địa chỉ trang trong tin nhắn.
 
+## Phân cấp: Trưởng ban → Phó phòng → Thành viên
+- **Trưởng ban** (khai trong `HEAD_IDS`): thấy và giao việc cho toàn ban, đăng thông báo chung, quản lý vai trò/phòng.
+- **Phó phòng**: do trưởng ban đặt trong nút **👥 Thành viên** (chọn vai trò “Phó phòng” và phòng cho người đó). Chỉ theo dõi và giao việc cho thành viên **cùng phòng**; không đăng thông báo chung.
+- **Thành viên**: lần đầu đăng nhập phải **chọn phòng** của mình (chỉ chọn một lần; đổi phòng do trưởng ban thực hiện).
+- Mặc định có “Phòng 1”, “Phòng 2”; trưởng ban bấm **Đổi tên phòng** để đặt tên thật. Phó phòng cũng nhận tin Telegram tổng hợp việc quá hạn của phòng mình.
+
 ## Nhắc việc qua Telegram
 Mỗi sáng (mặc định 8h giờ Việt Nam, biến `REMIND_HOUR`), hệ thống nhắn cho từng người danh sách việc **quá hạn** và **sắp đến hạn** (trước hạn bao nhiêu ngày tùy từng việc, mặc định 3). Trưởng ban nhận thêm bản tổng hợp việc quá hạn của cả ban. Việc đã hoàn thành, đã chuyển tháng hoặc đang hoãn nhắc sẽ không được nhắc. Trưởng ban có nút **📨 Gửi nhắc việc ngay** để gửi thử. Tắt bằng `REMIND_ENABLED=0`.
 
