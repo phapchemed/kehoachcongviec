@@ -61,11 +61,12 @@ async function loginAs(res, tg) {
 const PATH_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+){0,5}$/;
 async function canAccess(u, p, write) {
   const s = p.split('/');
-  if (s[0] === 'announcements') return s.length <= 2 && (!write || u.head);   // thông báo chung: ai cũng đọc, chỉ trưởng ban ghi
+  if (s[0] === 'announcements') return s.length <= 2 && (!write || u.manager);   // thông báo chung: ai cũng đọc, trưởng ban và phó phòng ghi
   if (s[0] !== 'members') return false;
   if (s.length === 1) return u.manager;         // danh sách thành viên: trưởng ban, phó phòng
   if (u.head || u.id === s[1]) return true;     // dữ liệu mỗi người: chính họ hoặc trưởng ban
-  return u.deputy && s[2] === 'tasks';          // phó phòng: chỉ công việc (đã lọc theo mảng ở bước sau)
+  if (!u.deputy) return false;                  // phó phòng: công việc (lọc theo mảng ở bước sau); ghi chú, báo cáo: chỉ xem
+  return s[2] === 'tasks' || (!write && (s[2] === 'notes' || s[2] === 'reports'));
 }
 /* ---------- mảng công việc: phó phòng chỉ xem/giao việc thuộc mảng của mình ---------- */
 const FIELDS = [{ id: 'dn', name: 'Doanh nghiệp' }, { id: 'yt', name: 'Y tế' }, { id: 'tc', name: 'Tranh chấp/khiếu nại/lao động' }];

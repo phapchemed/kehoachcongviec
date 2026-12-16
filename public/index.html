@@ -266,7 +266,7 @@ function annCard(){
   const list=U.annAll?all:all.slice(0,3);const seen=annSeenAt();const nu=annUnseen();
   const item=a=>`<div class="note" style="display:block;${a.pinned?"border-left:4px solid #e0a100":""}">
     <div class="row" style="justify-content:space-between"><b>${a.pinned?"📌 ":""}${esc(a.title||"(không tiêu đề)")}${a.createdAt>seen&&a.author!==ME?' <span class="tag blocked">MỚI</span>':""}</b>
-     <span class="mut" style="font-size:12px">${new Date(a.createdAt).toLocaleString("vi-VN")} · Trưởng ban</span></div>
+     <span class="mut" style="font-size:12px">${new Date(a.createdAt).toLocaleString("vi-VN")} · ${esc(a.byRole||"Trưởng ban")}</span></div>
     ${a.body?`<div style="white-space:pre-wrap;margin-top:4px;word-break:break-word">${esc(a.body)}</div>`:""}
     ${ISHEAD&&a.tgResult?`<div class="mut" style="font-size:12px;margin-top:4px">📨 Telegram: ${a.tgResult.status==="sending"?"đang gửi…":a.tgResult.dev?"(chế độ thử, không gửi thật)":"đã gửi "+a.tgResult.sent+"/"+a.tgResult.total}${a.tgResult.failed&&a.tgResult.failed.length?` · chưa gửi được: ${esc(a.tgResult.failed.join(", "))} (người này cần mở bot Telegram và bấm Start)`:""}</div>`:""}
     ${ISHEAD?`<div class="row" style="margin-top:6px"><button class="btn sm" data-act="annedit" data-id="${a.id}">Sửa</button><button class="btn sm" data-act="annpin" data-id="${a.id}">${a.pinned?"Bỏ ghim":"Ghim"}</button><button class="btn sm danger" data-act="anndel" data-id="${a.id}">Xoá</button></div>`:""}</div>`;
@@ -288,7 +288,7 @@ function openAnn(id){
 }
 let AN=null;
 async function saveAnn(){
-  if(!AN||!ISHEAD)return;AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;AN.tg=!!($("#an_tg")&&$("#an_tg").checked);
+  if(!AN||!ISHEAD)return;AN.byRole=roleName().replace(/ (Doanh nghiệp|Y tế|Tranh chấp.*)$/,"");AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;AN.tg=!!($("#an_tg")&&$("#an_tg").checked);
   if(!AN.title&&!AN.body){toast("Hãy nhập tiêu đề hoặc nội dung");return}
   const o=AN;AN=null;$("#ov").classList.remove("on");await save("announcements",o);toast(o.tg?"Đã đăng và đang gửi sang Telegram…":"Đã đăng thông báo cho cả ban");
 }
@@ -513,7 +513,7 @@ function openTask(id,presetOwner){
   <div class="f">
    <label class="w">Tên công việc *<input id="f_title" value="${esc(D.title)}" placeholder="VD: Thẩm định hợp đồng thuê văn phòng…"></label>
    ${HEAD&&mode==="db"?`<label class="w">📌 Giao cho thành viên${ROLE==="deputy"?`<small class="mut" style="font-weight:400"> · việc giao đi sẽ thuộc nhóm “${esc(DEPT)}”</small>`:""}<select id="f_owner">${[...new Set([...owners(),D.owner])].map(o=>`<option value="${esc(o)}" ${D.owner===o?"selected":""}>${esc(wn(o))}${o===ME?" (tôi)":""}</option>`).join("")}</select></label>`:""}
-   <label>Nhóm việc<select id="f_cat"><option value="">— Chọn —</option>${[...CATS,...(D.category&&!CATS.includes(D.category)?[D.category]:[])].map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+   <label>Nhóm việc *<select id="f_cat" required><option value="">— Chọn nhóm (bắt buộc) —</option>${[...CATS,...(D.category&&!CATS.includes(D.category)?[D.category]:[])].map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
    <label>Người phụ trách<input id="f_who" list="people" value="${esc(D.assignee)}"><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
    <label>Mức độ ưu tiên<select id="f_pri">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${D.priority===k?"selected":""}>${v}</option>`).join("")}</select></label>
    <label>Trạng thái<select id="f_st">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===D.status).map(([k,v])=>`<option value="${k}" ${D.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -574,6 +574,7 @@ async function saveTask(){
   readForm();
   if(isLocked(D)){const o0=find(D.id);if(o0)["title","category","due","priority","month","important"].forEach(k=>{D[k]=o0[k]})}
   if(!D.title){toast("Vui lòng nhập tên công việc");$("#f_title").focus();return}
+  if(!D.category){toast("Vui lòng chọn nhóm việc (Doanh nghiệp / Y tế / Tranh chấp…)");$("#f_cat").focus();return}
   const old=S.tasks.find(x=>x.id===D.id);const st=D.status;D.status=old?old.status:"todo";
   if(old)D.doneAt=old.doneAt||null;
   applyStatus(D,st);if(D.status==="done")D.progress=100;
@@ -715,7 +716,7 @@ render();
       const [db,as,dl,us]=await Promise.all([claude.use("db").catch(()=>null),claude.use("assets").catch(()=>null),claude.use("downloads").catch(()=>null),claude.use("user").catch(()=>null)]);
       ASSETS=as;DL=dl;USER=us;
       if(db&&us){
-        DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());ROLE=us.role?await us.role():(HEAD?"head":"member");ISHEAD=ROLE==="head";DEPT=us.dept?await us.dept():"";U.who=HEAD?"all":"me";
+        DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());ROLE=us.role?await us.role():(HEAD?"head":"member");ISHEAD=HEAD;DEPT=us.dept?await us.dept():"";U.who=HEAD?"all":"me";
         let first=0;const NEED=3;
         const fail=e=>{if(!ready){clearTimeout(timer);startLocal("Không đọc được kho dữ liệu chung – đang lưu trên trình duyệt này")}};
         const subs={};
@@ -725,7 +726,6 @@ render();
             if(o===ME&&!fired){fired=true;first++}
             if(!ready&&first>=NEED){ready=true;clearTimeout(timer);setSync(roleName()+" · dữ liệu tự động đồng bộ");render();remindToast();resolveNames()}else if(ready)render()},fail)};
           mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>normT(Object.assign({},x.d,{owner:o}))))});
-          if(o!==ME&&ROLE==="deputy")return;      // phó phòng chỉ đọc công việc (thuộc mảng của mình) của người khác
           mk("members/"+o+"/notes",a=>{S.notes=S.notes.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
         };

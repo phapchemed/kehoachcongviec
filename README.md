@@ -37,8 +37,8 @@ Mở http://localhost:3000, đăng nhập thử bằng ID `1` (trưởng ban) ho
 Khi trưởng ban đăng thông báo chung và tick "📨 Gửi sang Telegram", bot nhắn riêng cho từng thành viên. Bot chỉ nhắn được cho người **đã cho phép** (tick đồng ý khi đăng nhập bằng Telegram) hoặc **đã mở bot và bấm Start**. Người chưa được sẽ hiện tên trong mục "chưa gửi được" dưới thông báo. Biến tùy chọn `APP_URL` đặt địa chỉ trang trong tin nhắn.
 
 ## Phân cấp: Trưởng ban → Phó phòng → Thành viên
-- **Trưởng ban** (khai trong `HEAD_IDS`): thấy và giao việc cho toàn ban, đăng thông báo chung, đặt phó phòng.
-- **Phó phòng**: do trưởng ban đặt trong nút **👥 Thành viên** (chọn *mảng công việc* rồi đặt vai trò “Phó phòng”). Phân quyền theo **mảng công việc**, không theo phòng: phó phòng *Doanh nghiệp* chỉ thấy công việc nhóm “Doanh nghiệp” của mọi thành viên, phó phòng *Y tế* chỉ thấy nhóm “Y tế”. Chỉ giao/sửa/xoá được việc thuộc mảng của mình; không xem ghi chú, báo cáo của người khác; không đăng thông báo chung. Việc nhóm “Tranh chấp/khiếu nại/lao động” chỉ trưởng ban xem.
+- **Trưởng ban** (khai trong `HEAD_IDS`): thấy và giao việc cho toàn ban, đăng thông báo chung (phó phòng cũng đăng được), đặt phó phòng.
+- **Phó phòng**: do trưởng ban đặt trong nút **👥 Thành viên** (chọn *mảng công việc* rồi đặt vai trò “Phó phòng”). Phân quyền theo **mảng công việc**, không theo phòng: phó phòng *Doanh nghiệp* chỉ thấy công việc nhóm “Doanh nghiệp” của mọi thành viên, phó phòng *Y tế* chỉ thấy nhóm “Y tế”. Chỉ giao/sửa/xoá được việc thuộc mảng của mình; được **xem** (không sửa) ghi chú và báo cáo của mọi thành viên; được đăng thông báo chung. Việc nhóm “Tranh chấp/khiếu nại/lao động” chỉ trưởng ban xem.
 - **Thành viên**: chỉ thấy việc của mình.
 - Phó phòng cũng nhận tin Telegram tổng hợp việc quá hạn thuộc mảng của mình.
 
