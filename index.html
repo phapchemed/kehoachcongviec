@@ -464,11 +464,10 @@ function openTask(id,presetOwner){
    <label>Nhóm việc<select id="f_cat"><option value="">— Chọn —</option>${CATS.map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
    <label>Người phụ trách<input id="f_who" list="people" value="${esc(D.assignee)}"><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
    <label>Mức độ ưu tiên<select id="f_pri">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${D.priority===k?"selected":""}>${v}</option>`).join("")}</select></label>
-   <label>Trạng thái<select id="f_st">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${D.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
+   <label>Trạng thái<select id="f_st">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===D.status).map(([k,v])=>`<option value="${k}" ${D.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
    <label>Hạn hoàn thành<input type="date" id="f_due" value="${esc(D.due)}"></label>
    <label>Nhắc trước hạn (ngày)<input type="number" min="0" max="60" id="f_rd" value="${D.remindDays==null?3:D.remindDays}"></label>
    <label>Tháng kế hoạch<input type="month" id="f_month" value="${esc(D.month)}"></label>
-   <label>Tiến độ: <span id="f_pv">${D.progress||0}</span>%<input type="range" min="0" max="100" step="5" id="f_pg" value="${D.progress||0}"></label>
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="f_imp" style="width:auto" ${D.important?"checked":""}> <b style="color:#e0a100">★ Đánh dấu công việc quan trọng cần ưu tiên</b></label>
    <label class="w">Ghi chú / nội dung xử lý<textarea id="f_note" rows="3">${esc(D.note)}</textarea></label>
    <div class="w" style="grid-column:1/-1"><div style="font-size:12px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
@@ -483,8 +482,6 @@ function openTask(id,presetOwner){
   drawChk();drawAtts();
   if(isLocked(D)){["f_title","f_cat","f_due","f_pri","f_month","f_imp"].forEach(i=>{const e=$("#"+i);if(e)e.disabled=true});
     $("#modal h2").insertAdjacentHTML("afterend",'<div class="alert info" style="margin-bottom:10px">📌 Việc do trưởng ban giao: tên, nhóm việc, hạn, mức ưu tiên, tháng và đánh dấu quan trọng do trưởng ban quyết định. Bạn cập nhật trạng thái, tiến độ, ghi chú, checklist và tài liệu.</div>')}
-  $("#f_pg").oninput=e=>$("#f_pv").textContent=e.target.value;
-  $("#f_st").onchange=e=>{if(e.target.value==="done"){$("#f_pg").value=100;$("#f_pv").textContent=100}};
   const ff=$("#f_file");if(ff)ff.onchange=uploadFiles;
   $("#chk_new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addChk()}};
   $("#ov").classList.add("on");setTimeout(()=>$("#f_title").focus(),30);
@@ -509,7 +506,7 @@ function readForm(){
   if($("#f_owner"))D.owner=$("#f_owner").value;
   D.title=$("#f_title").value.trim();D.category=$("#f_cat").value;D.assignee=$("#f_who").value.trim();D.priority=$("#f_pri").value;
   D.status=$("#f_st").value;D.due=$("#f_due").value;D.remindDays=Math.max(0,Number($("#f_rd").value)||0);D.month=$("#f_month").value||U.month;
-  D.progress=Number($("#f_pg").value)||0;D.important=$("#f_imp").checked;D.note=$("#f_note").value;
+  D.important=$("#f_imp").checked;D.note=$("#f_note").value;
   document.querySelectorAll("[data-ci]").forEach(el=>D.checklist[el.dataset.ci].done=el.checked);
   document.querySelectorAll("[data-ct]").forEach(el=>D.checklist[el.dataset.ct].t=el.value);
   D.checklist=D.checklist.filter(c=>c.t.trim());
