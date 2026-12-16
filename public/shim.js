@@ -69,7 +69,7 @@
       var top = document.querySelector('.top'); if (!top) return;
       var box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12px';
       var mk = function (t) { var b = document.createElement('button'); b.className = 'btn sm'; b.textContent = t; return b; };
-      var who = document.createElement('span'); who.className = 'mut'; who.textContent = me.name; box.appendChild(who);
+      var who = document.createElement('span'); var head = me.role === 'head'; who.textContent = (head ? '👑 Trưởng ban' : '👤 Thành viên') + ' · ' + me.name; who.style.cssText = 'font-weight:600;padding:2px 8px;border-radius:10px;background:' + (head ? '#fdf0d4;color:#8a5a00' : 'var(--soft);color:var(--ink)'); box.appendChild(who);
       var out = mk('Đăng xuất'); out.onclick = function () { api('/auth/logout', { method: 'POST' }).then(function () { location.href = '/'; }); }; box.appendChild(out);
       if (me.role === 'head') {
         var adm = mk('👥 Thành viên'); box.insertBefore(adm, out); adm.onclick = openAdmin;
