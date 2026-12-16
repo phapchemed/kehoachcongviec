@@ -81,6 +81,70 @@ async function pushTelegram(senderId, ann, origin) {
   }
   return res;
 }
+/* ---------- nhắc việc quá hạn / sắp đến hạn qua Telegram (mỗi sáng) ---------- */
+const REMIND_HOUR = Number(process.env.REMIND_HOUR || 8);   // giờ Việt Nam
+const vnNow = () => new Date(Date.now() + 7 * 3600e3);
+const vnDate = () => vnNow().toISOString().slice(0, 10);
+const dayDiff = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
+const fdate = s => s.slice(8, 10) + '/' + s.slice(5, 7);
+const fdateY = s => fdate(s) + '/' + s.slice(0, 4);
+async function tgSend(chatId, text) {
+  try {
+    const r = await fetch(`${TG_API}/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: Number(chatId), text, parse_mode: 'HTML', disable_web_page_preview: true }) });
+    const j = await r.json().catch(() => ({})); return !!j.ok;
+  } catch (e) { return false; }
+}
+async function collectReminders(today) {
+  const users = (await store.listUsers()).filter(u => isHeadUser(u) || u.approved), out = [];
+  for (const u of users) {
+    const over = [], soon = [];
+    for (const { data: t } of await store.listCol('members/' + u.id + '/tasks')) {
+      if (!t || t.status === 'done' || t.carried || !t.due) continue;
+      if (t.snooze && t.snooze > today) continue;
+      const d = dayDiff(t.due, today), lead = t.remindDays == null ? 3 : Number(t.remindDays) || 0;
+      const it = { title: t.title || '(không tên)', due: t.due, d, imp: !!t.important };
+      if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
+    }
+    over.sort((a, b) => a.d - b.d); soon.sort((a, b) => a.d - b.d);
+    out.push({ user: u, over, soon });
+  }
+  return out;
+}
+const MAXL = 25;
+const line = (it, who) => `• ${it.imp ? '★ ' : ''}${h(it.title)}${who ? ' <i>(' + h(who) + ')</i>' : ''} – hạn ${fdate(it.due)}${it.d < 0 ? ', quá ' + (-it.d) + ' ngày' : it.d === 0 ? ', <b>hôm nay</b>' : ', còn ' + it.d + ' ngày'}`;
+function digest(today, over, soon, origin) {
+  const L = [`⏰ <b>BPC Flow – Nhắc việc ${fdateY(today)}</b>`];
+  const block = (title, arr) => { if (!arr.length) return; L.push('', `${title} (${arr.length}):`); arr.slice(0, MAXL).forEach(i => L.push(line(i))); if (arr.length > MAXL) L.push(`… và ${arr.length - MAXL} việc khác`); };
+  block('🔴 <b>Quá hạn</b>', over); block('🟠 <b>Sắp đến hạn</b>', soon);
+  L.push('', `<a href="${h(origin)}">Mở BPC Flow</a>`); return L.join('\n');
+}
+async function runReminders(origin) {
+  const today = vnDate(), data = await collectReminders(today), res = { date: today, users: 0, sent: 0, failed: 0 };
+  const team = [];
+  for (const { user, over, soon } of data) {
+    over.forEach(i => team.push(Object.assign({}, i, { who: user.name })));
+    if (!over.length && !soon.length) continue;
+    res.users++; (await tgSend(user.id, digest(today, over, soon, origin))) ? res.sent++ : res.failed++; await sleep(60);
+  }
+  // Trưởng ban: thêm tổng hợp việc quá hạn của cả ban
+  const heads = data.filter(d => isHeadUser(d.user)), others = team.filter(i => !heads.some(hd => hd.user.name === i.who));
+  if (others.length) {
+    others.sort((a, b) => a.d - b.d);
+    const L = [`👥 <b>BPC Flow – Việc quá hạn của cả ban (${others.length})</b>`, ''];
+    others.slice(0, MAXL).forEach(i => L.push(line(i, i.who))); if (others.length > MAXL) L.push(`… và ${others.length - MAXL} việc khác`);
+    L.push('', `<a href="${h(origin)}">Mở BPC Flow</a>`);
+    for (const hd of heads) { (await tgSend(hd.user.id, L.join('\n'))) ? res.sent++ : res.failed++; await sleep(60); }
+  }
+  return res;
+}
+const appOrigin = () => APP_URL || (process.env.RAILWAY_PUBLIC_DOMAIN ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : '');
+async function remindTick() {
+  if (!BOT_TOKEN || process.env.REMIND_ENABLED === '0') return;
+  const hr = vnNow().getUTCHours(); if (hr < REMIND_HOUR || hr >= 20) return;
+  const today = vnDate(), st = await store.getDoc('system/reminder'); if (st && st.date === today) return;
+  await store.setDoc('system/reminder', { date: today, at: Date.now() });
+  const r = await runReminders(appOrigin() || 'https://t.me/' + BOT_USER); console.log('Nhắc việc Telegram:', JSON.stringify(r));
+}
 const parentOf = p => p.split('/').slice(0, -1).join('/');
 
 /* ---------- SSE ---------- */
@@ -162,6 +226,11 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
 });
 api.delete('/doc', async (req, res) => { const p = pathOk(req, res, false); if (!p) return; await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
 
+api.post('/reminders/run', async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  if (!BOT_TOKEN) return res.json({ dev: true, users: 0, sent: 0, failed: 0 });
+  res.json(await runReminders(appOrigin() || `${req.protocol}://${req.get('host')}`));
+});
 api.get('/profiles', async (req, res) => {
   const out = {}; for (const id of String(req.query.ids || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 200)) { const u = await store.getUser(id); if (u && (u.approved || isHeadUser(u))) out[id] = { name: u.name }; }
   res.json(out);
@@ -202,4 +271,8 @@ app.get('/_blob/:id', async (req, res) => {
 });
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server' }); });
-store.init().then(() => app.listen(PORT, () => console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : ''))));
+store.init().then(() => app.listen(PORT, () => {
+  console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : ''));
+  setInterval(() => remindTick().catch(e => console.error('remindTick', e.message)), 5 * 60 * 1000);
+  setTimeout(() => remindTick().catch(e => console.error('remindTick', e.message)), Number(process.env.REMIND_FIRST_TICK_MS || 30000));
+}));

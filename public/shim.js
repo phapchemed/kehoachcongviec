@@ -74,6 +74,12 @@
       var out = mk('Đăng xuất'); out.onclick = function () { api('/auth/logout', { method: 'POST' }).then(function () { location.href = '/'; }); }; box.appendChild(out);
       if (me.role === 'head') {
         var adm = mk('👥 Thành viên'); box.insertBefore(adm, out); adm.onclick = openAdmin;
+        var rm = mk('📨 Gửi nhắc việc ngay'); box.insertBefore(rm, out);
+        rm.onclick = function () {
+          if (!rm.dataset.sure) { rm.dataset.sure = 1; rm.textContent = 'Bấm lần nữa để gửi cho cả ban'; setTimeout(function () { delete rm.dataset.sure; rm.textContent = '📨 Gửi nhắc việc ngay'; }, 5000); return; }
+          delete rm.dataset.sure; rm.textContent = 'Đang gửi…';
+          api('/api/reminders/run', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) { rm.textContent = j.dev ? 'Chế độ thử: không gửi' : 'Đã gửi ' + j.sent + ' tin' + (j.failed ? ' (' + j.failed + ' lỗi)' : ''); }).catch(function () { rm.textContent = 'Gửi lỗi'; }).then(function () { setTimeout(function () { rm.textContent = '📨 Gửi nhắc việc ngay'; }, 6000); });
+        };
         var upd = function () { api('/api/users').then(function (r) { return r.json(); }).then(function (u) { var n = u.filter(function (x) { return !x.approved; }).length; adm.textContent = '👥 Thành viên'; adm.style.fontWeight = n ? '700' : ''; }).catch(function () {}); };
         upd(); setInterval(upd, 30000); window.__admUpd = upd;
       }
