@@ -77,7 +77,11 @@ select.st{border:1px solid var(--line);background:var(--card);border-radius:6px;
 .cal .h{font-weight:600;text-align:center;color:var(--mut);font-size:12px;padding:4px}
 .cal .d{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:96px;padding:4px;overflow:hidden}
 .cal .d.out{opacity:.4}.cal .d.today{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
+.cal .d .dh{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
 .cal .d b{font-size:12px;color:var(--mut)}
+.cal .d .lu{font-size:10px;color:var(--mut);opacity:.85;white-space:nowrap}
+.cal .d .lu.f{color:var(--pri);font-weight:700;opacity:1}
+.cal .d .hol{font-size:10px;color:var(--bad);font-weight:600;line-height:1.2;margin-top:1px}
 .cal .it{font-size:11px;padding:1px 5px;margin-top:2px;border-radius:4px;background:var(--soft);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal .it.imp{background:#fbe0de;color:#a52b24}.cal .it.fin{text-decoration:line-through;opacity:.6}
 .note{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--soft);margin-bottom:6px}
@@ -205,6 +209,32 @@ const sortTasks=(a,b)=>(b.important?1:0)-(a.important?1:0)||(a.status==="done")-
 const monthTasks=m=>T().filter(t=>t.month===m);
 const mineMonth=m=>S.tasks.filter(t=>t.owner===ME&&t.month===m);
 
+/* ============ Âm lịch Việt Nam (UTC+7) ============ */
+const Lunar=(()=>{
+  const PI=Math.PI,TZ=7;
+  const jd=(dd,mm,yy)=>{const a=Math.floor((14-mm)/12),y=yy+4800-a,m=mm+12*a-3;let j=dd+Math.floor((153*m+2)/5)+365*y+Math.floor(y/4)-Math.floor(y/100)+Math.floor(y/400)-32045;if(j<2299161)j=dd+Math.floor((153*m+2)/5)+365*y+Math.floor(y/4)-32083;return j};
+  const newMoon=k=>{const T=k/1236.85,T2=T*T,T3=T2*T,dr=PI/180;let J=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3;J+=0.00033*Math.sin((166.56+132.87*T-0.009173*T2)*dr);
+    const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mp=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,F=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+    let C=(0.1734-0.000393*T)*Math.sin(M*dr)+0.0021*Math.sin(2*dr*M)-0.4068*Math.sin(Mp*dr)+0.0161*Math.sin(dr*2*Mp)-0.0004*Math.sin(dr*3*Mp)+0.0104*Math.sin(dr*2*F)-0.0051*Math.sin(dr*(M+Mp))-0.0074*Math.sin(dr*(M-Mp))+0.0004*Math.sin(dr*(2*F+M))-0.0004*Math.sin(dr*(2*F-M))-0.0006*Math.sin(dr*(2*F+Mp))+0.0010*Math.sin(dr*(2*F-Mp))+0.0005*Math.sin(dr*(2*Mp+M));
+    const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;
+    return Math.floor(J+C-dt+0.5+TZ/24)};
+  const sunLong=d=>{const T=(d-2451545.5-TZ/24)/36525,T2=T*T,dr=PI/180,M=357.52910+35999.05030*T-0.0001559*T2-0.00000048*T*T2,L0=280.46645+36000.76983*T+0.0003032*T2;
+    let DL=(1.914600-0.004817*T-0.000014*T2)*Math.sin(dr*M)+(0.019993-0.000101*T)*Math.sin(dr*2*M)+0.000290*Math.sin(dr*3*M);let L=(L0+DL)*dr;L-=PI*2*Math.floor(L/(PI*2));return Math.floor(L/PI*6)};
+  const month11=yy=>{const off=jd(31,12,yy)-2415021,k=Math.floor(off/29.530588853);let nm=newMoon(k);if(sunLong(nm)>=9)nm=newMoon(k-1);return nm};
+  const leapOff=a11=>{const k=Math.floor((a11-2415021.076998695)/29.530588853+0.5);let last=0,i=1,arc=sunLong(newMoon(k+i));do{last=arc;i++;arc=sunLong(newMoon(k+i))}while(arc!==last&&i<14);return i-1};
+  const cache={};
+  return{
+    from(dd,mm,yy){const key=yy*10000+mm*100+dd;if(cache[key])return cache[key];
+      const day=jd(dd,mm,yy),k=Math.floor((day-2415021.076998695)/29.530588853);let ms=newMoon(k+1);if(ms>day)ms=newMoon(k);
+      let a11=month11(yy),b11=a11,ly;if(a11>=ms){ly=yy;a11=month11(yy-1)}else{ly=yy+1;b11=month11(yy+1)}
+      const ld=day-ms+1,diff=Math.floor((ms-a11)/29);let leap=0,lm=diff+11;
+      if(b11-a11>365){const lo=leapOff(a11);if(diff>=lo){lm=diff+10;if(diff===lo)leap=1}}
+      if(lm>12)lm-=12;if(lm>=11&&diff<4)ly-=1;return cache[key]={d:ld,m:lm,y:ly,leap}},
+    canChi(y){return["Giáp","Ất","Bính","Đinh","Mậu","Kỷ","Canh","Tân","Nhâm","Quý"][(y+6)%10]+" "+["Tý","Sửu","Dần","Mão","Thìn","Tỵ","Ngọ","Mùi","Thân","Dậu","Tuất","Hợi"][(y+8)%12]}
+  }})();
+const SOLAR_HOL={"1/1":"Tết Dương lịch","30/4":"Giải phóng miền Nam","1/5":"Quốc tế Lao động","2/9":"Quốc khánh"};
+const LUNAR_HOL={"1/1":"Tết Nguyên đán","10/3":"Giỗ Tổ Hùng Vương","15/8":"Tết Trung thu","15/1":"Rằm tháng Giêng"};
+
 /* ============ Giải trình ============ */
 function needsExplain(t){
   if(t.carried)return"";
@@ -253,7 +283,7 @@ function taskCard(t,compact){
     <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div>${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
-const vHomeCal=()=>(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)}</h3>`+vCal();
+const vHomeCal=()=>(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)} <small class="mut" style="font-weight:400;font-size:12px">· ${lunarSpan(U.month)} · số nhỏ là ngày âm lịch, màu xanh là mùng 1 âm</small></h3>`+vCal();
 const vNotice=()=>vRemind();
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
@@ -307,12 +337,23 @@ function vTasks0(){
     <span style="flex:1"></span>
     <button class="btn ${U.view==="list"?"pri":""}" data-act="view" data-v="list">Danh sách</button><button class="btn ${U.view==="board"?"pri":""}" data-act="view" data-v="board">Bảng kanban</button></div>${body}`;
 }
+function dayHead(d){
+  const l=Lunar.from(d.getDate(),d.getMonth()+1,d.getFullYear());
+  const lt=l.d===1||d.getDate()===1?l.d+"/"+l.m+(l.leap?"N":""):String(l.d);
+  const h=[SOLAR_HOL[d.getDate()+"/"+(d.getMonth()+1)],!l.leap&&LUNAR_HOL[l.d+"/"+l.m]].filter(Boolean);
+  return `<div class="dh"><b>${d.getDate()}</b><span class="lu ${l.d===1?"f":""}" title="Âm lịch: ${l.d}/${l.m}${l.leap?" (nhuận)":""} năm ${Lunar.canChi(l.y)}">${lt}</span></div>${h.map(x=>`<div class="hol">${esc(x)}</div>`).join("")}`;
+}
+function lunarSpan(m){
+  const [y,mo]=m.split("-").map(Number);const a=Lunar.from(1,mo,y),b=Lunar.from(new Date(y,mo,0).getDate(),mo,y);
+  const f=x=>x.d+"/"+x.m+(x.leap?" nhuận":"");
+  return `Âm lịch: ${f(a)} → ${f(b)} (năm ${Lunar.canChi(b.y)})`;
+}
 function vCal(){
   const [y,m]=U.month.split("-").map(Number);const first=new Date(y,m-1,1);const off=(first.getDay()+6)%7;const dim=new Date(y,m,0).getDate();
   const cells=[];const total=Math.ceil((off+dim)/7)*7;const t0=today();
   const byDay={};monthsTasksAll().forEach(t=>{if(t.due)(byDay[t.due]=byDay[t.due]||[]).push(t)});
   for(let i=0;i<total;i++){const d=new Date(y,m-1,1-off+i);const k=ymd(d);const out=d.getMonth()!==m-1;
-    cells.push(`<div class="d ${out?"out":""} ${k===t0?"today":""}"><b>${d.getDate()}</b>${(byDay[k]||[]).sort(sortTasks).map(t=>`<div class="it ${t.important?"imp":""} ${t.status==="done"?"fin":""}" data-act="edit" data-id="${t.id}" title="${esc(t.title)}">${t.important?"★ ":""}${esc(t.title)}</div>`).join("")}</div>`)}
+    cells.push(`<div class="d ${out?"out":""} ${k===t0?"today":""}">${dayHead(d)}${(byDay[k]||[]).sort(sortTasks).map(t=>`<div class="it ${t.important?"imp":""} ${t.status==="done"?"fin":""}" data-act="edit" data-id="${t.id}" title="${esc(t.title)}">${t.important?"★ ":""}${esc(t.title)}</div>`).join("")}</div>`)}
   const nodue=monthTasks(U.month).filter(t=>!t.due&&t.status!=="done");
   return `<div class="cal">${["T2","T3","T4","T5","T6","T7","CN"].map(x=>`<div class="h">${x}</div>`).join("")}${cells.join("")}</div>
   ${nodue.length?`<div class="card" style="margin-top:12px"><h3>Chưa đặt hạn</h3>${nodue.map(t=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${t.id}"><div class="tx">${esc(t.title)}</div></div>`).join("")}</div>`:""}`;
