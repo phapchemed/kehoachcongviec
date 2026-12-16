@@ -444,6 +444,7 @@ function memberComments(m){
 
 /* ============ Hộp thoại công việc ============ */
 let D=null;
+const isLocked=t=>!HEAD&&mode==="db"&&!!t&&!!t.assignedBy&&!t._new;
 function openTask(id,presetOwner){
   const t=id?S.tasks.find(x=>x.id===id):null;
   D=t?clean(t):{id:uid("t"),owner:presetOwner||myOwner(),title:"",month:U.month,category:"",assignee:(NAMES[presetOwner||myOwner()]||""),priority:"med",important:false,status:"todo",progress:0,due:"",remindDays:3,note:"",checklist:[],attachments:[],createdAt:Date.now()};
@@ -470,9 +471,11 @@ function openTask(id,presetOwner){
      <div class="row" style="margin-top:6px"><input id="l_name" placeholder="Tên tài liệu" style="flex:1;min-width:120px"><input id="l_url" placeholder="https://… (liên kết Drive/SharePoint…)" style="flex:2;min-width:180px"><button class="btn sm" data-act="linkadd" type="button">+ Thêm liên kết</button></div>
      <div id="upmsg" class="mut" style="font-size:12px"></div></div>
   </div>
-  <div class="row" style="margin-top:16px;justify-content:space-between"><div>${t?`<button class="btn danger" data-act="taskdel" type="button">Xoá công việc</button>`:""}</div>
+  <div class="row" style="margin-top:16px;justify-content:space-between"><div>${t&&!isLocked(t)?`<button class="btn danger" data-act="taskdel" type="button">Xoá công việc</button>`:""}</div>
    <div class="row"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="tasksave" type="button">Lưu</button></div></div>`;
   drawChk();drawAtts();
+  if(isLocked(D)){["f_title","f_cat","f_due","f_pri","f_month","f_imp"].forEach(i=>{const e=$("#"+i);if(e)e.disabled=true});
+    $("#modal h2").insertAdjacentHTML("afterend",'<div class="alert info" style="margin-bottom:10px">📌 Việc do trưởng ban giao: tên, nhóm việc, hạn, mức ưu tiên, tháng và đánh dấu quan trọng do trưởng ban quyết định. Bạn cập nhật trạng thái, tiến độ, ghi chú, checklist và tài liệu.</div>')}
   $("#f_pg").oninput=e=>$("#f_pv").textContent=e.target.value;
   $("#f_st").onchange=e=>{if(e.target.value==="done"){$("#f_pg").value=100;$("#f_pv").textContent=100}};
   const ff=$("#f_file");if(ff)ff.onchange=uploadFiles;
@@ -510,7 +513,9 @@ function applyStatus(t,st){
   else if(was==="done"){t.doneAt=null;if(t.progress===100)t.progress=90}
 }
 async function saveTask(){
-  readForm();if(!D.title){toast("Vui lòng nhập tên công việc");$("#f_title").focus();return}
+  readForm();
+  if(isLocked(D)){const o0=find(D.id);if(o0)["title","category","due","priority","month","important"].forEach(k=>{D[k]=o0[k]})}
+  if(!D.title){toast("Vui lòng nhập tên công việc");$("#f_title").focus();return}
   const old=S.tasks.find(x=>x.id===D.id);const st=D.status;D.status=old?old.status:"todo";
   if(old)D.doneAt=old.doneAt||null;
   applyStatus(D,st);if(D.status==="done")D.progress=100;
@@ -599,7 +604,7 @@ document.addEventListener("click",async e=>{
     case"chkdel":readForm();D.checklist.splice(+el.dataset.i,1);drawChk();break;
     case"attdel":D.attachments.splice(+el.dataset.i,1);drawAtts();break;
     case"linkadd":{const n=$("#l_name").value.trim(),u=$("#l_url").value.trim();if(!/^https:\/\//i.test(u)){toast("Liên kết phải bắt đầu bằng https://");break}D.attachments.push({name:n||u,url:u});$("#l_name").value=$("#l_url").value="";drawAtts();break}
-    case"star":{const t=find(id);if(t){const c=clean(t);c.important=!c.important;save("tasks",c)}break}
+    case"star":{const t=find(id);if(t&&isLocked(t)){toast("Việc do trưởng ban giao: chỉ trưởng ban đổi mức quan trọng");break}if(t){const c=clean(t);c.important=!c.important;save("tasks",c)}break}
     case"addnote":{const v=$("#nt").value.trim();if(!v)break;save("notes",{id:uid("n"),text:v,level:$("#nl").value,done:false,createdAt:Date.now()});break}
     case"notedone":{const n=S.notes.find(x=>x.id===id);if(n){const c=clean(n);c.done=true;save("notes",c)}break}
     case"notedel":del("notes",id);break;
