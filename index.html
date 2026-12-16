@@ -211,8 +211,6 @@ function needsExplain(t){
   const t0=today();
   if(t.status!=="done"){
     if(t.due&&t.due<t0)return"Quá hạn";
-    if(t.month<curMonth())return"Tồn từ tháng trước";
-    if(t.carriedFrom)return"Việc tồn chuyển từ tháng trước";
     return"";
   }
   if(t.due&&t.doneAt&&t.doneAt.slice(0,10)>t.due)return"Hoàn thành trễ hạn";
@@ -344,7 +342,7 @@ function stats(m){
 }
 function buildReport(m){
   const s=stats(m);const L=[];
-  const line=(t,suf)=>`  - ${t.important?"[★] ":""}${t.title}${t.assignee?" ("+t.assignee+")":""}${t.due?" – hạn "+fdate(t.due):""}${suf||""}${hasEx(t)?"\n      Giải trình: "+t.explain.text.replace(/\n/g," "):(t.status!=="done"||needsExplain(t)?"\n      Giải trình: (chưa có)":"")}`;
+  const line=(t,suf)=>`  - ${t.important?"[★] ":""}${t.title}${t.assignee?" ("+t.assignee+")":""}${t.due?" – hạn "+fdate(t.due):""}${suf||""}${hasEx(t)?"\n      Giải trình: "+t.explain.text.replace(/\n/g," "):(needsExplain(t)?"\n      Giải trình: (chưa có)":"")}`;
   L.push("BÁO CÁO TỔNG KẾT CÔNG VIỆC "+mLabel(m).toUpperCase()+" – BAN PHÁP CHẾ","");
   L.push("I. TỔNG QUAN","- Tổng số công việc: "+s.ts.length,"- Hoàn thành: "+s.done.length+" ("+s.rate+"%) – đúng hạn: "+s.onTime.length+", trễ hạn: "+s.late.length,"- Chưa hoàn thành: "+s.open.length+" (quá hạn: "+s.overdue.length+", đã chuyển tháng sau: "+s.carried.length+")","- Công việc ưu tiên: "+s.imp.length+", đã hoàn thành "+s.imp.filter(t=>t.status==="done").length,"");
   L.push("II. KẾT QUẢ THEO NHÓM VIỆC");s.byCat.forEach(([k,v])=>L.push("- "+k+": "+v.d+"/"+v.n+" hoàn thành"));L.push("");
@@ -356,8 +354,8 @@ function buildReport(m){
 }
 function vSum(){
   const m=U.month;const s=stats(m);const nm=addMonth(m,1);const allv=HEAD&&U.who==="all";const own=allv?null:sc();const r=own?repOf(own,m):{};const ro=own!==ME;
-  const exList=s.ts.filter(t=>t.status!=="done"||needsExplain(t)).sort(sortTasks);const exMiss=exList.filter(t=>!hasEx(t)).length;
-  const exCard=`<div class="card" style="margin-bottom:12px"><h3>⚠ Giải trình công việc trễ hạn / tồn đọng — ${exMiss?`<span class="due-bad">${exMiss} chưa giải trình</span>`:"đã đủ"} (${exList.length} việc)</h3>${exList.length?exList.map(t=>`<div class="note" style="display:block"><div><b>${esc(t.title)}</b> <span class="tag blocked">${esc(needsExplain(t)||(t.carried?"Đã chuyển sang "+mLabel(t.carried):"Chưa hoàn thành"))}</span>${allv?` <span class="tag">${esc(wn(t.owner))}</span>`:""} <span class="mut" style="font-size:12px">${t.due?"hạn "+fdate(t.due):""}</span></div><textarea class="big" style="min-height:56px;margin-top:6px" data-keep data-exid="${t.id}" placeholder="Nêu nguyên nhân, biện pháp khắc phục, thời hạn dự kiến…">${esc(t.explain?t.explain.text:"")}</textarea><div style="margin-top:4px"><button class="btn sm pri" data-act="exsave" data-id="${t.id}">Lưu giải trình</button></div></div>`).join(""):'<div class="mut">Không có việc nào cần giải trình ✓</div>'}</div>`;
+  const exList=s.ts.filter(t=>needsExplain(t)).sort(sortTasks);const exMiss=exList.filter(t=>!hasEx(t)).length;
+  const exCard=`<div class="card" style="margin-bottom:12px"><h3>⚠ Giải trình công việc quá hạn / trễ hạn — ${exMiss?`<span class="due-bad">${exMiss} chưa giải trình</span>`:"đã đủ"} (${exList.length} việc)</h3>${exList.length?exList.map(t=>`<div class="note" style="display:block"><div><b>${esc(t.title)}</b> <span class="tag blocked">${esc(needsExplain(t))}</span>${allv?` <span class="tag">${esc(wn(t.owner))}</span>`:""} <span class="mut" style="font-size:12px">${t.due?"hạn "+fdate(t.due):""}</span></div><textarea class="big" style="min-height:56px;margin-top:6px" data-keep data-exid="${t.id}" placeholder="Nêu nguyên nhân, biện pháp khắc phục, thời hạn dự kiến…">${esc(t.explain?t.explain.text:"")}</textarea><div style="margin-top:4px"><button class="btn sm pri" data-act="exsave" data-id="${t.id}">Lưu giải trình</button></div></div>`).join(""):'<div class="mut">Không có việc quá hạn nào cần giải trình ✓</div>'}</div>`;
   const barRows=a=>a.length?`<table class="t">${a.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="width:45%"><div class="bar ok"><i style="width:${v.n?Math.round(v.d/v.n*100):0}%"></i></div></td><td style="text-align:right;white-space:nowrap">${v.d}/${v.n}</td></tr>`).join("")}</table>`:`<div class="mut">Chưa có dữ liệu.</div>`;
   const ta=(k,l,ph)=>allv?"":`<label class="mut" style="display:block;margin-top:8px">${l}</label><textarea class="big" data-keep data-rf="${k}" ${ro?"readonly":""} placeholder="${ph}">${esc(r[k]||"")}</textarea>`;
   return `<div class="grid kpis" style="margin-bottom:12px">
@@ -564,7 +562,7 @@ function csvOf(m){
   return "﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n");
 }
 function docOf(m){
-  const s=stats(m);const tr=a=>a.map(t=>`<tr><td>${esc(t.important?"★ ":"")}${esc(t.title)}</td><td>${esc(t.assignee||"")}</td><td>${fdate(t.due)}</td><td>${STATUS[t.status]}</td><td>${hasEx(t)?esc(t.explain.text):(t.status!=="done"||needsExplain(t)?"(chưa có)":"")}</td></tr>`).join("");
+  const s=stats(m);const tr=a=>a.map(t=>`<tr><td>${esc(t.important?"★ ":"")}${esc(t.title)}</td><td>${esc(t.assignee||"")}</td><td>${fdate(t.due)}</td><td>${STATUS[t.status]}</td><td>${hasEx(t)?esc(t.explain.text):(needsExplain(t)?"(chưa có)":"")}</td></tr>`).join("");
   const tb=(a)=>`<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%"><tr><th>Công việc</th><th>Phụ trách</th><th>Hạn</th><th>Trạng thái</th><th>Giải trình lý do</th></tr>${tr(a)||"<tr><td colspan=5>(không có)</td></tr>"}</table>`;
   const p=k=>`<p>${esc(secText(m,k)).replace(/\n/g,"<br>")}</p>`;
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Báo cáo ${esc(mLabel(m))}</title></head><body style="font-family:'Times New Roman';font-size:13pt">
@@ -578,7 +576,7 @@ function docOf(m){
 }
 async function carryOver(){
   const m=U.month,nm=addMonth(m,1);const s=stats(m);if(!s.pending.length)return;
-  {const miss=s.pending.filter(t=>!hasEx(t));if(miss.length){toast("Còn "+miss.length+" việc tồn chưa có giải trình – nhập ở mục “Giải trình” trước khi chuyển tháng");return}}
+  {const miss=s.pending.filter(t=>needsExplain(t)&&!hasEx(t));if(miss.length){toast("Còn "+miss.length+" việc tồn chưa có giải trình – nhập ở mục “Giải trình” trước khi chuyển tháng");return}}
   for(const t of s.pending){
     const c=clean(t);c.id=uid("t");c.month=nm;c.carriedFrom=m;c.carried=null;c.createdAt=Date.now();c.doneAt=null;c.snooze=null;
     if(c.due&&c.due.slice(0,7)<nm)c.due=c.due; // giữ hạn cũ để tiếp tục nhắc
