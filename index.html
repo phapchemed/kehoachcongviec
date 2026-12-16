@@ -130,7 +130,8 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 <script>
 "use strict";
 /* ============ Hằng số ============ */
-const STATUS={todo:"Chưa bắt đầu",doing:"Đang thực hiện",review:"Chờ duyệt / phản hồi",done:"Hoàn thành",blocked:"Vướng mắc"};
+const STATUS={todo:"Chưa bắt đầu",doing:"Đang thực hiện",done:"Hoàn thành"};
+const normT=t=>{if(t&&(t.status==="review"||t.status==="blocked"))t.status="doing";return t};
 const PRI={high:"Cao",med:"Trung bình",low:"Thấp"};
 const CATS=["Doanh nghiệp","Y tế","Tranh chấp/khiếu nại/lao động"];
 const $=s=>document.querySelector(s);
@@ -153,7 +154,7 @@ let DB=null,ASSETS=null,DL=null,USER=null,mode="local",ready=false,ME="local",HE
 const NAMES={};
 const wn=o=>NAMES[o]||(o===ME?"Tôi":"Thành viên");
 const LS="phapche.v2";
-function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){S.tasks=j.tasks||[];S.notes=j.notes||[];S.reports=j.reports||{}}}catch(e){}}
+function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j){S.tasks=(j.tasks||[]).map(normT);S.notes=j.notes||[];S.reports=j.reports||{}}}catch(e){}}
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({tasks:S.tasks,notes:S.notes,reports:S.reports}))}catch(e){}}
 function setSync(t){$("#sync").textContent=t}
 const clean=o=>JSON.parse(JSON.stringify(o));
@@ -620,7 +621,7 @@ render();
           const mk=(path,apply)=>{let fired=false;DB.collection(path).onSnapshot(sn=>{apply(sn.docs.map(d=>({d:d.data(),id:d.id})));
             if(o===ME&&!fired){fired=true;first++}
             if(!ready&&first>=NEED){ready=true;clearTimeout(timer);setSync((HEAD?"Trưởng ban":"Thành viên")+" · dữ liệu tự động đồng bộ");render();remindToast();resolveNames()}else if(ready)render()},fail)};
-          mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
+          mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>normT(Object.assign({},x.d,{owner:o}))))});
           mk("members/"+o+"/notes",a=>{S.notes=S.notes.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
         };
