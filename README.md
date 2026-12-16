@@ -1,10 +1,45 @@
 # Kế hoạch & tiến độ công việc – Ban Pháp chế
 
-Ứng dụng một trang (`index.html`) để lập kế hoạch, theo dõi tiến độ công việc hàng tháng: đính kèm tài liệu, nhắc việc theo hạn, ghim ghi chú quan trọng, tổng kết cuối tháng.
+Ứng dụng web lập kế hoạch, theo dõi tiến độ công việc hàng tháng của ban pháp chế: đính kèm tài liệu, nhắc việc theo hạn, ghi chú quan trọng, giao việc, giải trình việc quá hạn, tổng kết cuối tháng, lịch có âm lịch.
 
-- Mở trực tiếp `index.html` trên trình duyệt: dữ liệu lưu cục bộ (localStorage).
-- Khi chạy dưới dạng artifact trên claude.ai: dữ liệu dùng chung (db), tải tệp (assets), tải báo cáo (downloads).
+Bản này chạy bằng máy chủ Node (`server.js`) và **đăng nhập bằng Telegram**.
 
-## Tài khoản & phân quyền (khi chạy trên claude.ai)
-- Mỗi thành viên dùng tài khoản của mình (cấp quyền **Contributor** qua Share): chỉ thấy và quản lý dữ liệu của mình (`members/<id>/...`).
-- Trưởng ban là **Editor/Owner**: xem toàn bộ dữ liệu cả ban, tab "Cả ban", hộp thư thông báo và phản hồi.
+## Tài khoản
+- Mỗi thành viên đăng nhập bằng Telegram của mình, chỉ thấy và quản lý dữ liệu của mình.
+- **Trưởng ban** là tài khoản có Telegram ID nằm trong biến `HEAD_IDS`: xem dữ liệu cả ban, giao việc, duyệt thành viên.
+- Người mới đăng nhập lần đầu ở trạng thái **chờ duyệt**; trưởng ban duyệt trong nút "👥 Duyệt thành viên".
+
+## Cài đặt trên Railway
+1. **Tạo bot Telegram**: chat với [@BotFather](https://t.me/BotFather) → `/newbot` → lấy *token* và *username* của bot.
+2. **Gắn tên miền cho bot**: `/setdomain` → chọn bot → nhập tên miền Railway của bạn (ví dụ `kehoachcongviec-production.up.railway.app`). Bắt buộc, nếu không nút đăng nhập Telegram không hoạt động.
+3. **Thêm Postgres** vào project Railway (biến `DATABASE_URL` tự có). Không có Postgres thì dữ liệu lưu ở tệp và sẽ mất khi deploy lại trừ khi gắn Volume vào `DATA_DIR`.
+4. **Đặt biến môi trường** cho service:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `TELEGRAM_BOT_TOKEN` | Token bot (bí mật, không đưa lên GitHub) |
+| `TELEGRAM_BOT_USERNAME` | Username bot, không có `@` |
+| `HEAD_IDS` | Telegram ID số của trưởng ban, nhiều người cách nhau bằng dấu phẩy. Lấy ID bằng [@userinfobot](https://t.me/userinfobot) |
+| `SESSION_SECRET` | Chuỗi ngẫu nhiên dài để ký phiên đăng nhập |
+| `DATABASE_URL` | Do Railway cấp khi thêm Postgres |
+
+5. Deploy. Railway chạy `npm start`.
+
+## Chạy thử trên máy
+```bash
+npm install
+npm run dev   # đăng nhập thử không cần Telegram: DEV_LOGIN=1, trưởng ban có ID 1
+```
+Mở http://localhost:3000, đăng nhập thử bằng ID `1` (trưởng ban) hoặc ID khác (thành viên).
+
+## Cấu trúc
+- `server.js` – đăng nhập Telegram, phiên, API dữ liệu, phân quyền, tải tệp, đồng bộ thời gian thực (SSE)
+- `lib/store-pg.js` / `lib/store-file.js` – lưu trữ Postgres / tệp JSON
+- `public/index.html` – giao diện ứng dụng (cũng là bản chạy trên claude.ai)
+- `public/shim.js` – nối giao diện với máy chủ, thanh tài khoản và màn hình duyệt thành viên
+
+## Bảo mật
+- Chữ ký đăng nhập Telegram được kiểm tra bằng HMAC-SHA256 với token bot, hạn 24 giờ.
+- Cookie phiên ký số, `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS; thao tác ghi yêu cầu header `X-Requested-With`.
+- Thành viên chỉ đọc/ghi được `members/<ID của mình>/…`; danh sách thành viên và toàn bộ dữ liệu chỉ trưởng ban xem được.
+- Tệp đính kèm chỉ mở được khi đã đăng nhập; tệp không phải ảnh/PDF luôn tải về, không chạy trong trình duyệt.

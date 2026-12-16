@@ -1,0 +1,171 @@
+'use strict';
+const express = require('express'), crypto = require('crypto'), fs = require('fs'), path = require('path');
+
+const PORT = process.env.PORT || 3000;
+const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+const BOT_USER = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
+const DEV = process.env.DEV_LOGIN === '1';
+const HEADS = (process.env.HEAD_IDS || '').split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+const SECRET = process.env.SESSION_SECRET || (BOT_TOKEN ? crypto.createHash('sha256').update('sess:' + BOT_TOKEN).digest('hex') : 'dev-only-secret');
+const SECURE = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === '1' : !DEV;
+
+if (!DEV && (!BOT_TOKEN || !BOT_USER)) { console.error('Thiếu TELEGRAM_BOT_TOKEN hoặc TELEGRAM_BOT_USERNAME.'); process.exit(1); }
+if (!HEADS.length) console.warn('Cảnh báo: chưa đặt HEAD_IDS – sẽ không có tài khoản trưởng ban.');
+if (!process.env.SESSION_SECRET && !DEV) console.warn('Gợi ý: nên đặt SESSION_SECRET (chuỗi ngẫu nhiên dài).');
+
+const store = process.env.DATABASE_URL ? require('./lib/store-pg') : require('./lib/store-file');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- phiên đăng nhập ---------- */
+const sign = v => crypto.createHmac('sha256', SECRET).update(v).digest('base64url');
+const safeEq = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+function setSession(res, uid) {
+  const exp = Date.now() + 30 * 864e5, v = uid + '.' + exp;
+  res.setHeader('Set-Cookie', `sid=${v}.${sign(v)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 86400}${SECURE ? '; Secure' : ''}`);
+}
+const clearSession = res => res.setHeader('Set-Cookie', `sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`);
+function cookieOf(req, name) { const m = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '=')); return m ? m.slice(name.length + 1) : ''; }
+const isHeadUser = u => !!u && (u.role === 'head' || HEADS.includes(u.id) || (u.username && HEADS.includes(u.username.toLowerCase())));
+async function loadUser(req) {
+  const c = cookieOf(req, 'sid'); const i = c.lastIndexOf('.'); if (i < 0) return null;
+  const v = c.slice(0, i); if (!safeEq(sign(v), c.slice(i + 1))) return null;
+  const [uid, exp] = v.split('.'); if (!/^\d+$/.test(uid) || Number(exp) < Date.now()) return null;
+  const u = await store.getUser(uid); if (!u) return null;
+  u.head = isHeadUser(u); u.ok = u.head || !!u.approved; return u;
+}
+
+/* ---------- đăng nhập Telegram ---------- */
+function verifyTelegram(q) {
+  if (!q.hash || !q.id || !q.auth_date) return false;
+  const data = Object.keys(q).filter(k => k !== 'hash').sort().map(k => `${k}=${q[k]}`).join('\n');
+  const key = crypto.createHash('sha256').update(BOT_TOKEN).digest();
+  const h = crypto.createHmac('sha256', key).update(data).digest('hex');
+  return safeEq(h, String(q.hash)) && Date.now() / 1000 - Number(q.auth_date) < 86400;
+}
+async function loginAs(res, tg) {
+  const id = String(tg.id); if (!/^\d+$/.test(id)) return res.status(400).send('ID không hợp lệ');
+  const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username || ('Thành viên ' + id);
+  const u = await store.upsertUser({ id, name, username: tg.username || null, photo: tg.photo_url || null });
+  if (isHeadUser(u) && (u.role !== 'head' || !u.approved)) await store.setUser(id, { role: 'head', approved: true });
+  setSession(res, id); res.redirect('/');
+}
+
+/* ---------- quyền truy cập dữ liệu ---------- */
+const PATH_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+){0,5}$/;
+function canAccess(u, p) {
+  const s = p.split('/'); if (s[0] !== 'members') return false;
+  if (s.length === 1) return u.head;            // danh sách thành viên: chỉ trưởng ban
+  return u.head || u.id === s[1];               // dữ liệu mỗi người: chính họ hoặc trưởng ban
+}
+const parentOf = p => p.split('/').slice(0, -1).join('/');
+
+/* ---------- SSE ---------- */
+const clients = new Set();
+function broadcast(p) {
+  for (const c of clients) { const par = parentOf(p); if (canAccess(c.user, par)) c.res.write(`data: ${JSON.stringify({ p: par })}\n\n`); }
+}
+
+/* ---------- trang ---------- */
+const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace('<head>', '<head>\n<script src="/shim.js"></script>');
+const shellCss = `body{font:15px/1.5 system-ui,sans-serif;background:#f5f6f8;color:#1c2230;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}.box{background:#fff;border:1px solid #e3e6ec;border-radius:14px;padding:28px;max-width:420px;width:92%;text-align:center}h1{font-size:19px;margin:0 0 6px}p{color:#6b7385;margin:6px 0 16px}a.b,button{display:inline-block;border:1px solid #e3e6ec;background:#fff;padding:7px 14px;border-radius:8px;cursor:pointer;color:inherit;text-decoration:none;font:inherit}@media(prefers-color-scheme:dark){body{background:#14171d;color:#e8ebf1}.box{background:#1c212a;border-color:#2c3340}button,a.b{background:#1c212a;border-color:#2c3340}}`;
+const page = (t, body) => `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>${shellCss}</style></head><body><div class="box">${body}</div></body></html>`;
+const loginPage = () => page('Đăng nhập – Ban Pháp chế', `<h1>⚖️ Ban Pháp chế</h1><p>Kế hoạch &amp; tiến độ công việc hàng tháng.<br>Đăng nhập bằng tài khoản Telegram của bạn.</p>
+${DEV ? `<form action="/auth/dev" method="get" style="margin-bottom:14px"><input name="id" placeholder="Telegram ID (số)" required style="padding:6px"> <input name="name" placeholder="Tên" style="padding:6px"> <button>Đăng nhập thử</button></form>` : ''}
+${BOT_USER ? `<script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(BOT_USER)}" data-size="large" data-auth-url="/auth/telegram" data-request-access="write"></script>` : ''}
+<p style="font-size:12px">Lần đầu đăng nhập, tài khoản cần được trưởng ban duyệt.</p>`);
+const pendingPage = u => page('Chờ duyệt', `<h1>⏳ Đang chờ trưởng ban duyệt</h1><p>Xin chào <b>${esc(u.name)}</b>. Tài khoản Telegram của bạn đã được ghi nhận. Khi trưởng ban duyệt, trang sẽ tự mở.</p><button onclick="fetch('/auth/logout',{method:'POST',headers:{'X-Requested-With':'app'}}).then(()=>location.href='/')">Đăng xuất</button>
+<script>setInterval(()=>fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(m=>{if(m&&m.ok)location.reload()}),8000)</script>`);
+
+/* ---------- ứng dụng ---------- */
+const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((req, res, next) => { res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Referrer-Policy', 'same-origin'); next(); });
+app.get('/healthz', (req, res) => res.send('ok'));
+app.get('/shim.js', (req, res) => res.type('js').sendFile(path.join(__dirname, 'public', 'shim.js')));
+
+app.get('/auth/telegram', async (req, res) => {
+  if (!verifyTelegram(req.query)) return res.status(403).send(page('Lỗi', '<h1>Đăng nhập không hợp lệ</h1><a class="b" href="/">Thử lại</a>'));
+  await loginAs(res, req.query);
+});
+if (DEV) app.get('/auth/dev', async (req, res) => loginAs(res, { id: req.query.id, first_name: req.query.name || 'Dev ' + req.query.id }));
+app.post('/auth/logout', (req, res) => { clearSession(res); res.json({ ok: true }); });
+
+app.get('/', async (req, res) => {
+  const u = await loadUser(req); res.setHeader('Cache-Control', 'no-store');
+  if (!u) return res.send(loginPage());
+  if (!u.ok) return res.send(pendingPage(u));
+  res.type('html').send(INDEX);
+});
+
+// API: yêu cầu đăng nhập; thao tác ghi cần header X-Requested-With (chống CSRF)
+const api = express.Router();
+api.use(async (req, res, next) => {
+  req.user = await loadUser(req); if (!req.user) return res.status(401).json({ error: 'unauthorized' });
+  if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'app') return res.status(403).json({ error: 'csrf' });
+  next();
+});
+api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : 'member', ok: req.user.ok }));
+api.use((req, res, next) => (req.path === '/me' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
+
+api.get('/events', (req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  res.write('retry: 3000\n\n'); const c = { res, user: req.user }; clients.add(c);
+  const ka = setInterval(() => res.write(': ka\n\n'), 25000);
+  req.on('close', () => { clearInterval(ka); clients.delete(c); });
+});
+const pathOk = (req, res, odd) => {
+  const p = String(req.query.path || '');
+  if (!PATH_RE.test(p) || (p.split('/').length % 2 === 1) !== odd || !canAccess(req.user, p)) { res.status(403).json({ error: 'forbidden' }); return null; }
+  return p;
+};
+api.get('/col', async (req, res) => { const p = pathOk(req, res, true); if (p) res.json({ docs: await store.listCol(p) }); });
+api.get('/doc', async (req, res) => { const p = pathOk(req, res, false); if (!p) return; const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
+api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
+  const p = pathOk(req, res, false); if (!p) return;
+  if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
+  await store.setDoc(p, req.body); broadcast(p); res.json({ ok: true });
+});
+api.delete('/doc', async (req, res) => { const p = pathOk(req, res, false); if (!p) return; await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
+
+api.get('/profiles', async (req, res) => {
+  const out = {}; for (const id of String(req.query.ids || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 200)) { const u = await store.getUser(id); if (u && (u.approved || isHeadUser(u))) out[id] = { name: u.name }; }
+  res.json(out);
+});
+api.get('/users', async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  res.json((await store.listUsers()).map(u => ({ id: u.id, name: u.name, username: u.username, head: isHeadUser(u), approved: isHeadUser(u) || !!u.approved, created_at: u.created_at })));
+});
+api.post('/users/:id', express.json(), async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  const u = await store.getUser(req.params.id); if (!u) return res.status(404).json({ error: 'not found' });
+  if (isHeadUser(u)) return res.status(400).json({ error: 'Không thể thay đổi tài khoản trưởng ban' });
+  const a = req.body && req.body.action;
+  if (a === 'approve') await store.setUser(u.id, { approved: true }); else if (a === 'revoke') await store.setUser(u.id, { approved: false }); else return res.status(400).json({ error: 'bad action' });
+  res.json({ ok: true });
+});
+
+const SAFE_INLINE = /^(image\/(png|jpe?g|gif|webp)|application\/pdf)$/;
+api.post('/assets', express.raw({ type: () => true, limit: '25mb' }), async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'empty' });
+  const id = crypto.randomBytes(12).toString('hex');
+  let name = 'tep'; try { name = decodeURIComponent(String(req.headers['x-filename'] || 'tep')).slice(0, 200); } catch (e) {}
+  const type = String(req.headers['content-type'] || 'application/octet-stream').split(';')[0].slice(0, 100);
+  await store.putAsset({ id, owner: req.user.id, name, type, size: req.body.length, buf: req.body });
+  res.json({ id, url: '/_blob/' + id, sizeBytes: req.body.length, contentType: type });
+});
+app.use('/api', api);
+
+app.get('/_blob/:id', async (req, res) => {
+  const u = await loadUser(req); if (!u || !u.ok) return res.status(401).send('Cần đăng nhập');
+  if (!/^[a-f0-9]{24}$/.test(req.params.id)) return res.status(404).end();
+  const a = await store.getAsset(req.params.id); if (!a) return res.status(404).end();
+  const inline = SAFE_INLINE.test(a.type);
+  res.setHeader('Content-Type', inline ? a.type : 'application/octet-stream');
+  res.setHeader('Content-Disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(a.name)}`);
+  res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'"); res.setHeader('Cache-Control', 'private, max-age=3600');
+  res.send(a.buf);
+});
+
+app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server' }); });
+store.init().then(() => app.listen(PORT, () => console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : ''))));
