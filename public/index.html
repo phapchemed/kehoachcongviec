@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kế hoạch & tiến độ công việc – Ban Pháp chế</title>
+<title>BPC Flow – Ban Pháp chế</title>
 <meta name="claude:search" content="Ứng dụng quản lý kế hoạch và theo dõi tiến độ công việc hàng tháng cho ban pháp chế. Thêm công việc, đính kèm tài liệu, đặt nhắc việc theo hạn, ghim ghi chú quan trọng và lập báo cáo tổng kết cuối tháng. Giao diện tiếng Việt dạng bảng công việc, kanban và lịch tháng.">
 <style>
 :root{
@@ -141,7 +141,7 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 <body>
 <div class="shell">
  <aside class="side">
-  <div class="brand"><h1>⚖️ Ban Pháp chế</h1><small>Kế hoạch & tiến độ công việc</small><small id="sync">Đang tải dữ liệu…</small></div>
+  <div class="brand"><h1>⚖️ BPC Flow</h1><small>Ban Pháp chế · Kế hoạch & tiến độ công việc</small><small id="sync">Đang tải dữ liệu…</small></div>
   <nav id="tabs"></nav>
   <div id="acct"></div>
  </aside>
@@ -334,7 +334,7 @@ function render(){
   }else{ms.style.display="none";w.style.display="none"}
   const fn={home:vHomeCal,tasks:vTasks,notice:vNotice,sum:vSum}[U.tab];
   $("#app").innerHTML=(HEAD&&U.who!=="all"&&U.who!=="me"?`<div class="alert info">👤 Đang xem công việc của <b>${esc(wn(U.who))}</b>. Bấm “👑 Trưởng ban” để quay lại tổng hợp cả ban.</div>`:"")+fn();
-  document.title=(rem.length?"("+rem.length+") ":"")+"Kế hoạch công việc – Ban Pháp chế";
+  document.title=(rem.length?"("+rem.length+") ":"")+"BPC Flow – Ban Pháp chế";
 }
 function taskCard(t,compact){
   const r=reminderOf(t);const p=t.progress||0;

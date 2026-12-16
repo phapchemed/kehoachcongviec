@@ -1,4 +1,4 @@
-# Kế hoạch & tiến độ công việc – Ban Pháp chế
+# BPC Flow – Kế hoạch & tiến độ công việc Ban Pháp chế
 
 Ứng dụng web lập kế hoạch, theo dõi tiến độ công việc hàng tháng của ban pháp chế: đính kèm tài liệu, nhắc việc theo hạn, ghi chú quan trọng, giao việc, giải trình việc quá hạn, tổng kết cuối tháng, lịch có âm lịch.
 

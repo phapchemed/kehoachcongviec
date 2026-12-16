@@ -70,7 +70,7 @@ async function pushTelegram(senderId, ann, origin) {
   const res = { at: Date.now(), sent: 0, total: users.length, failed: [] };
   if (!BOT_TOKEN) { res.dev = true; return res; }
   const body = String(ann.body || '').slice(0, 3400);
-  const text = `📢 <b>Thông báo chung – Ban Pháp chế</b>\n\n${ann.title ? '<b>' + h(ann.title) + '</b>\n' : ''}${h(body)}\n\n<a href="${h(origin)}">Mở ứng dụng</a>`;
+  const text = `📢 <b>BPC Flow · Thông báo chung của Ban Pháp chế</b>\n\n${ann.title ? '<b>' + h(ann.title) + '</b>\n' : ''}${h(body)}\n\n<a href="${h(origin)}">Mở ứng dụng</a>`;
   for (const u of users) {
     try {
       const r = await fetch(`${TG_API}/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: Number(u.id), text, parse_mode: 'HTML', disable_web_page_preview: true }) });
@@ -93,7 +93,7 @@ function broadcast(p) {
 const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace('<head>', '<head>\n<script src="/shim.js"></script>');
 const shellCss = `body{font:15px/1.5 system-ui,sans-serif;background:#f4f8fd;color:#26354a;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0}.box{background:#fff;border:1px solid #e1eaf4;border-radius:16px;padding:28px;max-width:420px;width:92%;text-align:center}h1{font-size:19px;margin:0 0 6px}p{color:#6b7385;margin:6px 0 16px}a.b,button{display:inline-block;border:1px solid #e3e6ec;background:#fff;padding:7px 14px;border-radius:8px;cursor:pointer;color:inherit;text-decoration:none;font:inherit}@media(prefers-color-scheme:dark){body{background:#14171d;color:#e8ebf1}.box{background:#1c212a;border-color:#2c3340}button,a.b{background:#1c212a;border-color:#2c3340}}`;
 const page = (t, body) => `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(t)}</title><style>${shellCss}</style></head><body><div class="box">${body}</div></body></html>`;
-const loginPage = () => page('Đăng nhập – Ban Pháp chế', `<h1>⚖️ Ban Pháp chế</h1><p>Kế hoạch &amp; tiến độ công việc hàng tháng.<br>Đăng nhập bằng tài khoản Telegram của bạn.</p>
+const loginPage = () => page('Đăng nhập – BPC Flow', `<h1>⚖️ BPC Flow</h1><p>Ban Pháp chế · Kế hoạch &amp; tiến độ công việc hàng tháng.<br>Đăng nhập bằng tài khoản Telegram của bạn.</p>
 ${DEV ? `<form action="/auth/dev" method="get" style="margin-bottom:14px"><input name="id" placeholder="Telegram ID (số)" required style="padding:6px"> <input name="name" placeholder="Tên" style="padding:6px"> <button>Đăng nhập thử</button></form>` : ''}
 ${BOT_USER ? `<script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(BOT_USER)}" data-size="large" data-auth-url="/auth/telegram" data-request-access="write"></script>` : ''}
 <p style="font-size:12px">${REQUIRE_APPROVAL ? 'Lần đầu đăng nhập, tài khoản cần được trưởng ban duyệt.' : 'Lần đầu đăng nhập, tài khoản được tạo tự động.'}</p>`);

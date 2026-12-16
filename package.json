@@ -1,7 +1,7 @@
 {
   "name": "kehoachcongviec",
   "version": "1.0.0",
-  "description": "Kế hoạch & tiến độ công việc – Ban Pháp chế (đăng nhập Telegram)",
+  "description": "BPC Flow – kế hoạch & tiến độ công việc của Ban Pháp chế (đăng nhập Telegram)",
   "main": "server.js",
   "scripts": { "start": "node server.js", "dev": "DEV_LOGIN=1 HEAD_IDS=1 node server.js" },
   "engines": { "node": ">=18" },
