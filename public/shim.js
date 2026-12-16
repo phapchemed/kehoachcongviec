@@ -1,6 +1,7 @@
 /* Lớp tương thích: cho phép ứng dụng chạy với API `claude.use(...)` nhưng dùng máy chủ riêng (đăng nhập Telegram). */
 (function () {
   'use strict';
+  window.PHAPCHE_TG = true;
   var H = { 'X-Requested-With': 'app' };
   function api(url, opt) {
     opt = opt || {};

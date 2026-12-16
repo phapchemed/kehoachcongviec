@@ -5,6 +5,8 @@ const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const BOT_USER = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
 const DEV = process.env.DEV_LOGIN === '1';
+const TG_API = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org';
+const APP_URL = (process.env.APP_URL || '').replace(/\/$/, '');
 const REQUIRE_APPROVAL = process.env.REQUIRE_APPROVAL === '1'; // mặc định: tài khoản mới dùng được ngay
 const HEADS = (process.env.HEAD_IDS || '').split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
 const SECRET = process.env.SESSION_SECRET || (BOT_TOKEN ? crypto.createHash('sha256').update('sess:' + BOT_TOKEN).digest('hex') : 'dev-only-secret');
@@ -59,6 +61,25 @@ function canAccess(u, p, write) {
   if (s[0] !== 'members') return false;
   if (s.length === 1) return u.head;            // danh sách thành viên: chỉ trưởng ban
   return u.head || u.id === s[1];               // dữ liệu mỗi người: chính họ hoặc trưởng ban
+}
+/* ---------- gửi thông báo sang Telegram ---------- */
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const h = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+async function pushTelegram(senderId, ann, origin) {
+  const users = (await store.listUsers()).filter(u => (isHeadUser(u) || u.approved) && u.id !== senderId);
+  const res = { at: Date.now(), sent: 0, total: users.length, failed: [] };
+  if (!BOT_TOKEN) { res.dev = true; return res; }
+  const body = String(ann.body || '').slice(0, 3400);
+  const text = `📢 <b>Thông báo chung – Ban Pháp chế</b>\n\n${ann.title ? '<b>' + h(ann.title) + '</b>\n' : ''}${h(body)}\n\n<a href="${h(origin)}">Mở ứng dụng</a>`;
+  for (const u of users) {
+    try {
+      const r = await fetch(`${TG_API}/bot${BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: Number(u.id), text, parse_mode: 'HTML', disable_web_page_preview: true }) });
+      const j = await r.json().catch(() => ({}));
+      if (j.ok) res.sent++; else res.failed.push(u.name);
+    } catch (e) { res.failed.push(u.name); }
+    await sleep(60);
+  }
+  return res;
 }
 const parentOf = p => p.split('/').slice(0, -1).join('/');
 
@@ -127,7 +148,17 @@ api.get('/doc', async (req, res) => { const p = pathOk(req, res, false); if (!p)
 api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = pathOk(req, res, false); if (!p) return;
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
+  const isAnn = p.startsWith('announcements/');
+  const wantTg = isAnn && req.body.tg === true;
+  if (isAnn) { req.body.tg = false; if (wantTg) req.body.tgResult = { status: 'sending', at: Date.now() }; }
   await store.setDoc(p, req.body); broadcast(p); res.json({ ok: true });
+  if (wantTg) {
+    const origin = APP_URL || `${req.protocol}://${req.get('host')}`, ann = req.body;
+    pushTelegram(req.user.id, ann, origin).then(async result => {
+      const cur = await store.getDoc(p); if (!cur) return;       // đã bị xoá trong lúc gửi
+      cur.tgResult = result; await store.setDoc(p, cur); broadcast(p);
+    }).catch(e => console.error('Gửi Telegram lỗi:', e.message));
+  }
 });
 api.delete('/doc', async (req, res) => { const p = pathOk(req, res, false); if (!p) return; await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
 

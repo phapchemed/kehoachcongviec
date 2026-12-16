@@ -248,6 +248,7 @@ function annCard(){
     <div class="row" style="justify-content:space-between"><b>${a.pinned?"📌 ":""}${esc(a.title||"(không tiêu đề)")}${a.createdAt>seen&&a.author!==ME?' <span class="tag blocked">MỚI</span>':""}</b>
      <span class="mut" style="font-size:12px">${new Date(a.createdAt).toLocaleString("vi-VN")} · Trưởng ban</span></div>
     ${a.body?`<div style="white-space:pre-wrap;margin-top:4px;word-break:break-word">${esc(a.body)}</div>`:""}
+    ${HEAD&&a.tgResult?`<div class="mut" style="font-size:12px;margin-top:4px">📨 Telegram: ${a.tgResult.status==="sending"?"đang gửi…":a.tgResult.dev?"(chế độ thử, không gửi thật)":"đã gửi "+a.tgResult.sent+"/"+a.tgResult.total}${a.tgResult.failed&&a.tgResult.failed.length?` · chưa gửi được: ${esc(a.tgResult.failed.join(", "))} (người này cần mở bot Telegram và bấm Start)`:""}</div>`:""}
     ${HEAD?`<div class="row" style="margin-top:6px"><button class="btn sm" data-act="annedit" data-id="${a.id}">Sửa</button><button class="btn sm" data-act="annpin" data-id="${a.id}">${a.pinned?"Bỏ ghim":"Ghim"}</button><button class="btn sm danger" data-act="anndel" data-id="${a.id}">Xoá</button></div>`:""}</div>`;
   return `<div class="card" style="margin-bottom:12px;border-color:var(--pri)"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">📢 Thông báo chung của Ban Pháp chế${nu?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:12px">${nu} mới</span>`:""}</h3>
     <div class="row">${nu?'<button class="btn sm" data-act="annseen">✓ Đã xem</button>':""}${HEAD?'<button class="btn sm pri" data-act="annnew">+ Đăng thông báo</button>':""}</div></div>
@@ -260,15 +261,16 @@ function openAnn(id){
    <label class="w">Tiêu đề<input id="an_t" value="${esc(AN.title)}" placeholder="VD: Lịch họp giao ban tuần 3"></label>
    <label class="w">Nội dung<textarea id="an_b" rows="6" placeholder="Nội dung gửi cho toàn ban…">${esc(AN.body)}</textarea></label>
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="an_p" style="width:auto" ${AN.pinned?"checked":""}> 📌 Ghim lên đầu</label></div>
+   ${window.PHAPCHE_TG?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="an_tg" ${a?"":"checked"}> 📨 ${a?"Gửi lại":"Gửi"} thông báo này sang Telegram cho cả ban</label>`:""}
    <div class="mut" style="font-size:12px;margin-top:6px">Thông báo hiển thị công khai cho mọi thành viên của ban.</div>
    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="annsave" type="button">${a?"Lưu":"Đăng"}</button></div>`;
   $("#ov").classList.add("on");setTimeout(()=>$("#an_t").focus(),30);
 }
 let AN=null;
 async function saveAnn(){
-  if(!AN||!HEAD)return;AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;
+  if(!AN||!HEAD)return;AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;AN.tg=!!($("#an_tg")&&$("#an_tg").checked);
   if(!AN.title&&!AN.body){toast("Hãy nhập tiêu đề hoặc nội dung");return}
-  const o=AN;AN=null;$("#ov").classList.remove("on");await save("announcements",o);toast("Đã đăng thông báo cho cả ban");
+  const o=AN;AN=null;$("#ov").classList.remove("on");await save("announcements",o);toast(o.tg?"Đã đăng và đang gửi sang Telegram…":"Đã đăng thông báo cho cả ban");
 }
 
 /* ============ Giải trình ============ */

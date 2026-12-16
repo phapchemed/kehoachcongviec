@@ -33,6 +33,9 @@ npm run dev   # đăng nhập thử không cần Telegram: DEV_LOGIN=1, trưởn
 ```
 Mở http://localhost:3000, đăng nhập thử bằng ID `1` (trưởng ban) hoặc ID khác (thành viên).
 
+## Thông báo chung gửi sang Telegram
+Khi trưởng ban đăng thông báo chung và tick "📨 Gửi sang Telegram", bot nhắn riêng cho từng thành viên. Bot chỉ nhắn được cho người **đã cho phép** (tick đồng ý khi đăng nhập bằng Telegram) hoặc **đã mở bot và bấm Start**. Người chưa được sẽ hiện tên trong mục "chưa gửi được" dưới thông báo. Biến tùy chọn `APP_URL` đặt địa chỉ trang trong tin nhắn.
+
 ## Cấu trúc
 - `server.js` – đăng nhập Telegram, phiên, API dữ liệu, phân quyền, tải tệp, đồng bộ thời gian thực (SSE)
 - `lib/store-pg.js` / `lib/store-file.js` – lưu trữ Postgres / tệp JSON
