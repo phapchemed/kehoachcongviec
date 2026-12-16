@@ -53,8 +53,10 @@ async function loginAs(res, tg) {
 
 /* ---------- quyền truy cập dữ liệu ---------- */
 const PATH_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+){0,5}$/;
-function canAccess(u, p) {
-  const s = p.split('/'); if (s[0] !== 'members') return false;
+function canAccess(u, p, write) {
+  const s = p.split('/');
+  if (s[0] === 'announcements') return s.length <= 2 && (!write || u.head);   // thông báo chung: ai cũng đọc, chỉ trưởng ban ghi
+  if (s[0] !== 'members') return false;
   if (s.length === 1) return u.head;            // danh sách thành viên: chỉ trưởng ban
   return u.head || u.id === s[1];               // dữ liệu mỗi người: chính họ hoặc trưởng ban
 }
@@ -117,7 +119,7 @@ api.get('/events', (req, res) => {
 });
 const pathOk = (req, res, odd) => {
   const p = String(req.query.path || '');
-  if (!PATH_RE.test(p) || (p.split('/').length % 2 === 1) !== odd || !canAccess(req.user, p)) { res.status(403).json({ error: 'forbidden' }); return null; }
+  if (!PATH_RE.test(p) || (p.split('/').length % 2 === 1) !== odd || !canAccess(req.user, p, req.method !== 'GET')) { res.status(403).json({ error: 'forbidden' }); return null; }
   return p;
 };
 api.get('/col', async (req, res) => { const p = pathOk(req, res, true); if (p) res.json({ docs: await store.listCol(p) }); });

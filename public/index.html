@@ -153,7 +153,7 @@ const safeUrl=u=>/^(https:\/\/|\/_blob\/)/.test(u||"")?u:"#";
 const fsize=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 
 /* ============ Lưu trữ ============ */
-const S={tasks:[],notes:[],reports:{},inbox:[],members:[]};
+const S={tasks:[],notes:[],reports:{},inbox:[],members:[],announcements:[]};
 let DB=null,ASSETS=null,DL=null,USER=null,mode="local",ready=false,ME="local",HEAD=false;
 const NAMES={};
 const wn=o=>NAMES[o]||(o===ME?"Tôi":"Thành viên");
@@ -162,7 +162,7 @@ function lsLoad(){try{const j=JSON.parse(localStorage.getItem(LS)||"null");if(j)
 function lsSave(){try{localStorage.setItem(LS,JSON.stringify({tasks:S.tasks,notes:S.notes,reports:S.reports}))}catch(e){}}
 function setSync(t){$("#sync").textContent=t}
 const clean=o=>JSON.parse(JSON.stringify(o));
-const pathOf=(kind,o)=>kind==="inbox"?"inbox/"+o.owner+"/msgs/"+o.id:"members/"+o.owner+"/"+kind+"/"+o.id;
+const pathOf=(kind,o)=>kind==="announcements"?"announcements/"+o.id:kind==="inbox"?"inbox/"+o.owner+"/msgs/"+o.id:"members/"+o.owner+"/"+kind+"/"+o.id;
 async function save(kind,obj){
   obj.updatedAt=Date.now();if(!obj.owner)obj.owner=ME;
   const arr=S[kind];const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);
@@ -235,6 +235,42 @@ const Lunar=(()=>{
 const SOLAR_HOL={"1/1":"Tết Dương lịch","30/4":"Giải phóng miền Nam","1/5":"Quốc tế Lao động","2/9":"Quốc khánh"};
 const LUNAR_HOL={"1/1":"Tết Nguyên đán","10/3":"Giỗ Tổ Hùng Vương","15/8":"Tết Trung thu","15/1":"Rằm tháng Giêng"};
 
+/* ============ Thông báo chung ============ */
+const ANN_KEY="phapche.annSeen";
+const annSeenAt=()=>{try{return Number(localStorage.getItem(ANN_KEY))||0}catch(e){return 0}};
+const annUnseen=()=>mode==="db"?S.announcements.filter(a=>a.createdAt>annSeenAt()&&a.author!==ME).length:0;
+function annMarkSeen(){try{localStorage.setItem(ANN_KEY,String(Math.max(0,...S.announcements.map(a=>a.createdAt))))}catch(e){}}
+function annCard(){
+  if(mode!=="db")return"";
+  const all=[...S.announcements].sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.createdAt-a.createdAt);
+  const list=U.annAll?all:all.slice(0,3);const seen=annSeenAt();const nu=annUnseen();
+  const item=a=>`<div class="note" style="display:block;${a.pinned?"border-left:4px solid #e0a100":""}">
+    <div class="row" style="justify-content:space-between"><b>${a.pinned?"📌 ":""}${esc(a.title||"(không tiêu đề)")}${a.createdAt>seen&&a.author!==ME?' <span class="tag blocked">MỚI</span>':""}</b>
+     <span class="mut" style="font-size:12px">${new Date(a.createdAt).toLocaleString("vi-VN")} · Trưởng ban</span></div>
+    ${a.body?`<div style="white-space:pre-wrap;margin-top:4px;word-break:break-word">${esc(a.body)}</div>`:""}
+    ${HEAD?`<div class="row" style="margin-top:6px"><button class="btn sm" data-act="annedit" data-id="${a.id}">Sửa</button><button class="btn sm" data-act="annpin" data-id="${a.id}">${a.pinned?"Bỏ ghim":"Ghim"}</button><button class="btn sm danger" data-act="anndel" data-id="${a.id}">Xoá</button></div>`:""}</div>`;
+  return `<div class="card" style="margin-bottom:12px;border-color:var(--pri)"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">📢 Thông báo chung của Ban Pháp chế${nu?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:12px">${nu} mới</span>`:""}</h3>
+    <div class="row">${nu?'<button class="btn sm" data-act="annseen">✓ Đã xem</button>':""}${HEAD?'<button class="btn sm pri" data-act="annnew">+ Đăng thông báo</button>':""}</div></div>
+    ${list.length?list.map(item).join(""):`<div class="mut">${HEAD?"Chưa có thông báo. Bấm “+ Đăng thông báo” để gửi cho cả ban.":"Chưa có thông báo chung."}</div>`}
+    ${all.length>3?`<div style="margin-top:6px"><button class="btn sm" data-act="annall">${U.annAll?"Thu gọn":"Xem tất cả ("+all.length+")"}</button></div>`:""}</div>`;
+}
+function openAnn(id){
+  const a=id?S.announcements.find(x=>x.id===id):null;D=null;AN=a?clean(a):{id:uid("a"),title:"",body:"",pinned:false,author:ME,createdAt:Date.now()};
+  $("#modal").innerHTML=`<h2>📢 ${a?"Sửa":"Đăng"} thông báo chung</h2><div class="f">
+   <label class="w">Tiêu đề<input id="an_t" value="${esc(AN.title)}" placeholder="VD: Lịch họp giao ban tuần 3"></label>
+   <label class="w">Nội dung<textarea id="an_b" rows="6" placeholder="Nội dung gửi cho toàn ban…">${esc(AN.body)}</textarea></label>
+   <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="an_p" style="width:auto" ${AN.pinned?"checked":""}> 📌 Ghim lên đầu</label></div>
+   <div class="mut" style="font-size:12px;margin-top:6px">Thông báo hiển thị công khai cho mọi thành viên của ban.</div>
+   <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="annsave" type="button">${a?"Lưu":"Đăng"}</button></div>`;
+  $("#ov").classList.add("on");setTimeout(()=>$("#an_t").focus(),30);
+}
+let AN=null;
+async function saveAnn(){
+  if(!AN||!HEAD)return;AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;
+  if(!AN.title&&!AN.body){toast("Hãy nhập tiêu đề hoặc nội dung");return}
+  const o=AN;AN=null;$("#ov").classList.remove("on");await save("announcements",o);toast("Đã đăng thông báo cho cả ban");
+}
+
 /* ============ Giải trình ============ */
 function needsExplain(t){
   if(t.carried)return"";
@@ -257,7 +293,7 @@ function render(){
   $("#mlabel").textContent=mLabel(U.month);
   const rem=allReminders();
   const TB=tabsFor();if(!TB.some(x=>x[0]===U.tab))U.tab="home";
-  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="notice"&&rem.length?`<span class="badge">${rem.length}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}</button>`).join("");
+  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="home"&&annUnseen()?`<span class="badge">${annUnseen()}</span>`:""}${k==="notice"&&rem.length?`<span class="badge">${rem.length}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}</button>`).join("");
   const w=$("#who"),ms=$("#modesw");
   if(HEAD&&mode==="db"){
     const allm=U.who==="all";ms.style.cssText="display:flex";
@@ -283,7 +319,7 @@ function taskCard(t,compact){
     <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div>${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
-const vHomeCal=()=>(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)} <small class="mut" style="font-weight:400;font-size:12px">· ${lunarSpan(U.month)} · số nhỏ là ngày âm lịch, màu xanh là mùng 1 âm</small></h3>`+vCal();
+const vHomeCal=()=>annCard()+(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)} <small class="mut" style="font-weight:400;font-size:12px">· ${lunarSpan(U.month)} · số nhỏ là ngày âm lịch, màu xanh là mùng 1 âm</small></h3>`+vCal();
 const vNotice=()=>vRemind();
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
@@ -611,6 +647,13 @@ document.addEventListener("click",async e=>{
     case"copyprev":copyPrev();break;
     case"carry":carryOver();break;
     case"exsave":{const t=find(id);const ta=document.querySelector('[data-exid="'+id+'"]');if(t&&ta){const v=ta.value.trim();const c=clean(t);c.explain=v?{text:v,at:Date.now(),by:ME}:null;await save("tasks",c);toast(v?"Đã lưu giải trình":"Đã xoá giải trình")}break}
+    case"annnew":openAnn(null);break;
+    case"annedit":openAnn(id);break;
+    case"annsave":saveAnn();break;
+    case"annall":U.annAll=!U.annAll;render();break;
+    case"annseen":annMarkSeen();render();break;
+    case"annpin":{const a=S.announcements.find(x=>x.id===id);if(a){const c=clean(a);c.pinned=!c.pinned;save("announcements",c)}break}
+    case"anndel":{if(el.dataset.sure){await del("announcements",id);toast("Đã xoá thông báo")}else{el.dataset.sure=1;el.textContent="Bấm lần nữa để xoá"}break}
     case"accept":{const t=find(id);if(t){const c=clean(t);c.seen=true;c.acceptedAt=Date.now();if(c.status==="todo")applyStatus(c,"doing");save("tasks",c);toast("Đã xác nhận nhận việc")}break}
     case"assign":openTask(null,id);break;
     case"mode":U.who=el.dataset.v==="head"?"all":"me";U.tab="home";render();break;
@@ -640,7 +683,7 @@ $("#ov").addEventListener("mousedown",e=>{if(e.target.id==="ov"&&D&&!D.title&&!D
 
 /* ============ Khởi động ============ */
 function startLocal(msg){mode="local";ME="local";HEAD=false;lsLoad();ready=true;setSync(msg||"Lưu trên trình duyệt này");render();remindToast()}
-function remindToast(){const n=allReminders().length;if(n)setTimeout(()=>toast("⏰ Có "+n+" công việc cần nhắc – xem tab “Nhắc việc”"),600)}
+function remindToast(){const n=allReminders().length,a=annUnseen();if(n||a)setTimeout(()=>toast((a?"📢 "+a+" thông báo chung mới. ":"")+(n?"⏰ "+n+" công việc cần nhắc.":"")),600)}
 async function resolveNames(){
   if(!USER)return;try{const ids=owners();const ps=await USER.profiles(ids);ids.forEach(i=>{const n=ps&&ps[i]&&ps[i].name;if(n)NAMES[i]=n});
     setSync((HEAD?"Trưởng ban":"Thành viên")+(NAMES[ME]?" – "+NAMES[ME]:"")+" · dữ liệu tự động đồng bộ");render()}catch(e){}
@@ -667,6 +710,7 @@ render();
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
         };
         subOwner(ME);
+        DB.collection("announcements").onSnapshot(sn=>{S.announcements=sn.docs.map(d=>d.data());if(ready)render()},()=>{});
         try{const me=await DB.doc("members/"+ME).get();if(!me.exists)await DB.doc("members/"+ME).set({uid:ME,joinedAt:Date.now()})}catch(e){}
         if(HEAD)DB.collection("members").onSnapshot(sn=>{S.members=sn.docs.map(d=>d.id);S.members.forEach(subOwner);resolveNames()},()=>{});
         resolveNames();
