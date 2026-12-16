@@ -132,19 +132,7 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 /* ============ Hằng số ============ */
 const STATUS={todo:"Chưa bắt đầu",doing:"Đang thực hiện",review:"Chờ duyệt / phản hồi",done:"Hoàn thành",blocked:"Vướng mắc"};
 const PRI={high:"Cao",med:"Trung bình",low:"Thấp"};
-const CATS=["Hợp đồng","Tuân thủ & kiểm soát nội bộ","Tranh chấp / tố tụng","Cập nhật văn bản pháp luật","Giấy phép & thủ tục hành chính","Tư vấn nội bộ","Đào tạo & phổ biến pháp luật","Quản lý hồ sơ pháp lý","Khác"];
-const TEMPLATE=[
- ["Rà soát, thẩm định hợp đồng phát sinh trong tháng","Hợp đồng","med"],
- ["Cập nhật danh mục hợp đồng & theo dõi hợp đồng sắp hết hạn","Hợp đồng","med"],
- ["Rà soát văn bản quy phạm pháp luật mới ban hành / có hiệu lực","Cập nhật văn bản pháp luật","med"],
- ["Báo cáo tình hình tuân thủ pháp luật & kiểm soát nội bộ","Tuân thủ & kiểm soát nội bộ","high"],
- ["Theo dõi vụ việc tranh chấp / tố tụng đang xử lý","Tranh chấp / tố tụng","high"],
- ["Theo dõi giấy phép, đăng ký, chứng nhận sắp hết hạn","Giấy phép & thủ tục hành chính","high"],
- ["Giải đáp, tư vấn pháp lý cho các phòng ban","Tư vấn nội bộ","low"],
- ["Rà soát quy chế, quy trình, biểu mẫu nội bộ","Tuân thủ & kiểm soát nội bộ","med"],
- ["Lưu trữ, cập nhật hồ sơ pháp lý","Quản lý hồ sơ pháp lý","low"],
- ["Họp giao ban & tổng kết công việc tháng","Khác","med"]
-];
+const CATS=["Doanh nghiệp","Y tế","Tranh chấp/khiếu nại/lao động"];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -269,7 +257,7 @@ function vHome0(){
    <div class="card kpi"><div class="v" style="color:${over?"var(--bad)":"inherit"}">${over}</div><div class="l">Quá hạn</div></div>
    <div class="card kpi"><div class="v" style="color:#e0a100">${imp.length}</div><div class="l">Việc ưu tiên chưa xong</div></div></div>
    <div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><b>Tiến độ chung ${mLabel(U.month)}</b><span>${avg}%</span></div><div class="bar" style="margin-top:6px;height:12px"><i style="width:${avg}%"></i></div></div>
-   ${!ts.length?`<div class="card empty">Chưa có công việc nào trong ${mLabel(U.month)}.<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button> <button class="btn" data-act="tpl">Tạo nhanh danh sách việc định kỳ của ban</button>${monthTasks(addMonth(U.month,-1)).length?` <button class="btn" data-act="copyprev">Sao chép việc chưa xong từ tháng trước</button>`:""}</div>`:""}
+   ${!ts.length?`<div class="card empty">Chưa có công việc nào trong ${mLabel(U.month)}.<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button>${monthTasks(addMonth(U.month,-1)).length?` <button class="btn" data-act="copyprev">Sao chép việc chưa xong từ tháng trước</button>`:""}</div>`:""}
    <div class="grid two">
     <div class="card"><h3>📌 Ghi chú quan trọng cần ưu tiên</h3>
      <div class="row" style="margin-bottom:8px"><input id="nt" placeholder="Nhập ghi chú…" style="flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px" data-keep-enter="1">
@@ -295,17 +283,16 @@ function vTasks0(){
   let body;
   if(U.view==="board"){
     body=`<div class="board">${Object.entries(STATUS).map(([k,v])=>{const c=list.filter(t=>t.status===k);return `<div class="col"><h4><span>${v}</span><span class="mut">${c.length}</span></h4>${c.map(t=>taskCard(t,true)).join("")}</div>`}).join("")}</div>`;
-  }else body=list.length?list.map(t=>taskCard(t)).join(""):`<div class="card empty">${all.length?"Không có công việc khớp bộ lọc.":"Chưa có công việc nào trong tháng này."}<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button> <button class="btn" data-act="tpl">Tạo nhanh việc định kỳ</button></div>`;
+  }else body=list.length?list.map(t=>taskCard(t)).join(""):`<div class="card empty">${all.length?"Không có công việc khớp bộ lọc.":"Chưa có công việc nào trong tháng này."}<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button></div>`;
   return `<div class="tools">
     <input type="search" id="q" placeholder="Tìm kiếm công việc…" value="${esc(U.q)}">
     <select data-act="fs">${opt(Object.entries(STATUS),U.fs,"Mọi trạng thái")}</select>
     <select data-act="fa">${opt(people.map(p=>[p,p]),U.fa,"Mọi người phụ trách")}</select>
-    <select data-act="fc">${opt(CATS.map(c=>[c,c]),U.fc,"Mọi nhóm việc")}</select>
+    <select data-act="fc">${opt([...new Set([...CATS,...T().map(t=>t.category).filter(Boolean)])].map(c=>[c,c]),U.fc,"Mọi nhóm việc")}</select>
     <label><input type="checkbox" data-act="fi" ${U.fi?"checked":""}> ★ Ưu tiên</label>
     <label><input type="checkbox" data-act="fh" ${U.hideDone?"checked":""}> Ẩn đã xong</label>
     <span style="flex:1"></span>
-    <button class="btn ${U.view==="list"?"pri":""}" data-act="view" data-v="list">Danh sách</button><button class="btn ${U.view==="board"?"pri":""}" data-act="view" data-v="board">Bảng kanban</button>
-    <button class="btn" data-act="tpl" title="Thêm danh sách việc định kỳ của ban pháp chế">Việc định kỳ mẫu</button></div>${body}`;
+    <button class="btn ${U.view==="list"?"pri":""}" data-act="view" data-v="list">Danh sách</button><button class="btn ${U.view==="board"?"pri":""}" data-act="view" data-v="board">Bảng kanban</button></div>${body}`;
 }
 function vCal(){
   const [y,m]=U.month.split("-").map(Number);const first=new Date(y,m-1,1);const off=(first.getDay()+6)%7;const dim=new Date(y,m,0).getDate();
@@ -461,7 +448,7 @@ function openTask(id,presetOwner){
   <div class="f">
    <label class="w">Tên công việc *<input id="f_title" value="${esc(D.title)}" placeholder="VD: Thẩm định hợp đồng thuê văn phòng…"></label>
    ${HEAD&&mode==="db"?`<label class="w">📌 Giao cho thành viên<select id="f_owner">${[...new Set([...owners(),D.owner])].map(o=>`<option value="${esc(o)}" ${D.owner===o?"selected":""}>${esc(wn(o))}${o===ME?" (tôi)":""}</option>`).join("")}</select></label>`:""}
-   <label>Nhóm việc<select id="f_cat"><option value="">— Chọn —</option>${CATS.map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
+   <label>Nhóm việc<select id="f_cat"><option value="">— Chọn —</option>${[...CATS,...(D.category&&!CATS.includes(D.category)?[D.category]:[])].map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
    <label>Người phụ trách<input id="f_who" list="people" value="${esc(D.assignee)}"><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
    <label>Mức độ ưu tiên<select id="f_pri">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${D.priority===k?"selected":""}>${v}</option>`).join("")}</select></label>
    <label>Trạng thái<select id="f_st">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===D.status).map(([k,v])=>`<option value="${k}" ${D.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -575,15 +562,6 @@ async function carryOver(){
   }
   toast("Đã chuyển "+s.pending.length+" việc sang "+mLabel(nm));
 }
-async function addTemplate(){
-  const have=new Set(mineMonth(U.month).map(t=>t.title));let n=0;
-  for(const [title,category,priority] of TEMPLATE){
-    if(have.has(title))continue;n++;
-    const [y,mo]=U.month.split("-").map(Number);const last=new Date(y,mo,0).getDate();
-    await save("tasks",{id:uid("t"),title,month:U.month,category,assignee:"",priority,important:false,status:"todo",progress:0,due:U.month+"-"+pad(last),remindDays:3,note:"",checklist:[],attachments:[],createdAt:Date.now()});
-  }
-  toast(n?"Đã thêm "+n+" việc định kỳ (hạn cuối tháng – hãy chỉnh lại theo thực tế)":"Các việc mẫu đã có sẵn");
-}
 async function copyPrev(){
   const pm=addMonth(U.month,-1);const list=mineMonth(pm).filter(t=>t.status!=="done"&&!t.carried);
   for(const t of list){const c=clean(t);c.id=uid("t");c.month=U.month;c.carriedFrom=pm;c.carried=null;c.doneAt=null;c.createdAt=Date.now();await save("tasks",c)}
@@ -615,7 +593,6 @@ document.addEventListener("click",async e=>{
     case"snooze":{const t=find(id);if(t){const c=clean(t);const d=new Date();d.setDate(d.getDate()+Number(el.dataset.d));c.snooze=ymd(d);save("tasks",c);toast("Sẽ nhắc lại từ "+fdate(c.snooze))}break}
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
     case"finish":{const t=find(id);if(t){const c=clean(t);applyStatus(c,"done");save("tasks",c);toast("Đã hoàn thành")}break}
-    case"tpl":addTemplate();break;
     case"copyprev":copyPrev();break;
     case"carry":carryOver();break;
     case"notify":openNotify(id);break;
