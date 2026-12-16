@@ -8,4 +8,3 @@
 ## Tài khoản & phân quyền (khi chạy trên claude.ai)
 - Mỗi thành viên dùng tài khoản của mình (cấp quyền **Contributor** qua Share): chỉ thấy và quản lý dữ liệu của mình (`members/<id>/...`).
 - Trưởng ban là **Editor/Owner**: xem toàn bộ dữ liệu cả ban, tab "Cả ban", hộp thư thông báo và phản hồi.
-- Công việc ở trạng thái *Chờ duyệt* / *Vướng mắc*: thành viên gửi thông báo cho trưởng ban (`inbox/<id>/msgs`).

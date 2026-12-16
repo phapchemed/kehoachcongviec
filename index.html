@@ -180,13 +180,12 @@ function saveReport(o,m,patch){
 
 /* ============ Trạng thái giao diện ============ */
 const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false,who:"me"};
-const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"]].concat([["notice",mode==="db"?"Nhắc & thông báo":"Nhắc việc"],["sum","Tổng kết"]]);
+const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"]].concat([["notice",mode==="db"?"Nhắc việc":"Nhắc việc"],["sum","Tổng kết"]]);
 const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
 const inScope=o=>!HEAD||U.who==="all"||o===sc();
 const T=()=>S.tasks.filter(t=>inScope(t.owner));
 const myOwner=()=>(HEAD&&U.who!=="all"&&U.who!=="me")?U.who:ME;
 const owners=()=>[...new Set([...S.members,ME])];
-const inboxBadge=()=>HEAD?S.inbox.filter(x=>!x.read).length:S.inbox.filter(x=>x.owner===ME&&x.reply&&!x.replySeen).length;
 const secText=(m,k)=>{if(HEAD&&U.who==="all"){const a=owners().map(o=>{const x=repOf(o,m)[k];return x?"- "+wn(o)+": "+x:null}).filter(Boolean);return a.join("\n")||"(chưa nhập)"}return repOf(sc(),m)[k]||"(chưa nhập)"};
 
 /* ============ Logic nhắc việc ============ */
@@ -227,8 +226,7 @@ function render(){
   $("#mlabel").textContent=mLabel(U.month);
   const rem=allReminders();
   const TB=tabsFor();if(!TB.some(x=>x[0]===U.tab))U.tab="home";
-  const ib=inboxBadge();
-  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="notice"&&(rem.length+ib)?`<span class="badge">${rem.length+ib}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}</button>`).join("");
+  $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}">${l}${k==="notice"&&rem.length?`<span class="badge">${rem.length}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}</button>`).join("");
   const w=$("#who"),ms=$("#modesw");
   if(HEAD&&mode==="db"){
     const allm=U.who==="all";ms.style.cssText="display:flex";
@@ -250,12 +248,12 @@ function taskCard(t,compact){
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
      ${na?`<span>📎 ${na}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Trưởng ban giao${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
     ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:12px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
-   <div class="side"><select class="st" data-act="setst" data-id="${t.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
+   <div class="side"><select class="st" data-act="setst" data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     <div style="width:100%;min-width:120px"><div class="bar ${p>=100?"ok":""}"><i style="width:${p}%"></i></div><div class="mut" style="font-size:11px;text-align:right">${p}%</div></div>${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
 const vHomeCal=()=>(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)}</h3>`+vCal();
-const vNotice=()=>`<h3 style="margin:0 0 8px">⏰ Nhắc việc</h3>`+vRemind()+(mode==="db"?`<h3 style="margin:20px 0 8px">✉ Thông báo${inboxBadge()?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:12px">${inboxBadge()}</span>`:""}</h3>`+vInbox():"");
+const vNotice=()=>vRemind();
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
   const pct=ts.length?Math.round(done/ts.length*100):0;
@@ -296,7 +294,7 @@ function vTasks0(){
   const opt=(arr,sel,ph)=>`<option value="">${ph}</option>`+arr.map(([k,v])=>`<option value="${esc(k)}" ${sel===k?"selected":""}>${esc(v)}</option>`).join("");
   let body;
   if(U.view==="board"){
-    body=`<div class="board">${Object.entries(STATUS).map(([k,v])=>{const c=list.filter(t=>t.status===k);return `<div class="col"><h4><span>${v}</span><span class="mut">${c.length}</span></h4>${c.map(t=>taskCard(t,true)).join("")}</div>`}).join("")}</div>`;
+    body=`<div class="board">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||list.some(t=>t.status===k)).map(([k,v])=>{const c=list.filter(t=>t.status===k);return `<div class="col"><h4><span>${v}</span><span class="mut">${c.length}</span></h4>${c.map(t=>taskCard(t,true)).join("")}</div>`}).join("")}</div>`;
   }else body=list.length?list.map(t=>taskCard(t)).join(""):`<div class="card empty">${all.length?"Không có công việc khớp bộ lọc.":"Chưa có công việc nào trong tháng này."}<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button></div>`;
   return `<div class="tools">
     <input type="search" id="q" placeholder="Tìm kiếm công việc…" value="${esc(U.q)}">
@@ -382,70 +380,23 @@ function vSum(){
 }
 
 /* ============ Thông báo, cả ban ============ */
-let NF=null;
 function newAssigned(){return mode==="db"&&!HEAD?S.tasks.filter(t=>t.owner===ME&&t.assignedBy&&!t.seen&&t.status!=="done"):[]}
 function newBanner(){const a=newAssigned();return a.length?`<div class="alert warn">📌 Bạn có <b>${a.length}</b> việc mới được trưởng ban giao: ${a.slice(0,5).map(t=>`<a href="#" data-act="edit" data-id="${t.id}" style="color:var(--pri)">${esc(t.title)}</a>`).join(" · ")}${a.length>5?" …":""}<div class="mut" style="font-size:12px">Bấm “✓ Đã nhận việc” trên từng việc để xác nhận với trưởng ban.</div></div>`:""}
 function notifyBtn(t){
-  const acc=(mode==="db"&&!HEAD&&t.owner===ME&&t.assignedBy&&!t.seen)?`<button class="btn sm pri" data-act="accept" data-id="${t.id}">✓ Đã nhận việc</button>`:"";
-  if(mode!=="db"||HEAD||t.owner!==ME||(t.status!=="review"&&t.status!=="blocked"))return acc;
-  const n=S.inbox.filter(x=>x.taskId===t.id).length;
-  return acc+`<button class="btn sm" data-act="notify" data-id="${t.id}">🔔 ${n?"Gửi thêm":"Báo trưởng ban"}</button>${n?`<span class="mut" style="font-size:11px">đã báo ${n} lần</span>`:""}`;
-}
-const DECL={approved:["✓ Đã duyệt hoàn thành","done"],rejected:["✕ Bị từ chối – yêu cầu làm lại","blocked"],unblock:["↪ Đã gỡ vướng – tiếp tục thực hiện","doing"]};
-const decTag=x=>{const d=DECL[x.decision];return d?`<span class="tag ${d[1]}">${d[0]}</span>${x.decidedAt?` <span class="mut" style="font-size:11px">${new Date(x.decidedAt).toLocaleString("vi-VN")}</span>`:""}`:""};
-function decBtns(x,t){
-  if(!HEAD||x.decision||!t||t.status!==x.taskStatus)return"";
-  if(x.taskStatus==="review")return `<button class="btn sm" style="background:var(--ok);color:#fff;border-color:var(--ok)" data-act="decide" data-id="${x.id}" data-d="approved">✓ Duyệt hoàn thành</button><button class="btn sm danger" data-act="decide" data-id="${x.id}" data-d="rejected">✕ Từ chối, làm lại</button>`;
-  if(x.taskStatus==="blocked")return `<button class="btn sm" data-act="decide" data-id="${x.id}" data-d="unblock">↪ Gỡ vướng, tiếp tục</button>`;
-  return"";
-}
-async function decide(id,d){
-  const x=S.inbox.find(i=>i.id===id);const t=x&&find(x.taskId);if(!x||!t||x.decision)return;
-  const note=($("#rp_"+id)||{value:""}).value.trim();
-  if(d==="rejected"&&!note){toast("Vui lòng ghi lý do từ chối / nội dung cần làm lại vào ô phản hồi");return}
-  const c=clean(t);
-  if(d==="approved")applyStatus(c,"done");
-  else{applyStatus(c,"doing");if((c.progress||0)>=100)c.progress=90}
-  c.review={decision:d,note,at:Date.now()};
-  const m=clean(x);m.decision=d;m.decidedAt=Date.now();m.decisionNote=note;m.read=true;m.replySeen=false;
-  m.reply=note||(d==="approved"?"Đã duyệt công việc.":"Đã gỡ vướng, tiếp tục thực hiện.");m.repliedAt=Date.now();
-  await save("tasks",c);await save("inbox",m);
-  toast(d==="approved"?"Đã duyệt – công việc chuyển sang Hoàn thành":d==="rejected"?"Đã từ chối – công việc trả về Đang thực hiện":"Đã chuyển công việc sang Đang thực hiện");
-}
-function openNotify(id){
-  const t=find(id);if(!t)return;NF=t;D=null;
-  $("#modal").innerHTML=`<h2>🔔 Gửi thông báo cho trưởng ban</h2><p><b>${esc(t.title)}</b><br><span class="tag ${t.status}">${STATUS[t.status]}</span></p>
-   <label class="mut">Nội dung (nêu rõ cần trưởng ban duyệt hoặc hỗ trợ điều gì)</label>
-   <textarea class="big" id="nf_text" placeholder="${t.status==="blocked"?"VD: Đang vướng vì chưa có phản hồi của đối tác, cần trưởng ban hỗ trợ…":"VD: Đã hoàn thiện dự thảo, đề nghị trưởng ban xem xét…"}"></textarea>
-   <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-act="close" type="button">Để sau</button><button class="btn pri" data-act="nfsend" type="button">Gửi thông báo</button></div>`;
-  $("#ov").classList.add("on");setTimeout(()=>$("#nf_text").focus(),30);
-}
-function vInbox(){
-  const msgs=S.inbox.filter(x=>HEAD||x.owner===ME).sort((a,b)=>b.createdAt-a.createdAt);
-  const when=v=>v?new Date(v).toLocaleString("vi-VN"):"";
-  const item=x=>{const t=find(x.taskId);const dec=decBtns(x,t);return `<div class="card" style="margin-bottom:10px;${HEAD&&!x.read?"border-left:4px solid var(--bad)":""}">
-   <div class="row" style="justify-content:space-between"><div><b>${HEAD?esc(wn(x.owner))+" · ":""}${esc(x.taskTitle)}</b> <span class="tag ${esc(x.taskStatus)}">${esc(STATUS[x.taskStatus]||"")}</span></div><span class="mut" style="font-size:12px">${when(x.createdAt)}</span></div>
-   <div style="white-space:pre-wrap;margin:6px 0">${x.text?esc(x.text):'<span class="mut">(không có nội dung)</span>'}</div>
-   <div class="row">${t?`<button class="btn sm" data-act="edit" data-id="${t.id}">Mở công việc</button>`:""}${!HEAD?`<span class="mut" style="font-size:12px">${x.read?"✓ Trưởng ban đã xem":"Chưa xem"}</span>`:""}</div>
-   ${x.decision?`<div style="margin-top:6px">${decTag(x)}</div>`:""}
-   ${x.reply?`<div class="note" style="margin-top:8px"><div class="tx"><b>Phản hồi của trưởng ban:</b> ${esc(x.reply)}<div class="mut" style="font-size:11px">${when(x.repliedAt)}</div></div>${!HEAD&&!x.replySeen?`<button class="btn sm" data-act="inseen" data-id="${x.id}">Đã đọc</button>`:""}</div>`:""}
-   ${HEAD?`<div style="margin-top:8px"><textarea class="big" style="min-height:56px" data-keep id="rp_${x.id}" placeholder="Phản hồi / lý do (bắt buộc khi từ chối)…"></textarea><div class="row" style="margin-top:6px">${dec}<button class="btn pri sm" data-act="inreply" data-id="${x.id}">Chỉ gửi phản hồi</button>${!x.read?`<button class="btn sm" data-act="inread" data-id="${x.id}">Đánh dấu đã xem</button>`:`<span class="mut" style="font-size:12px">✓ Đã xem</span>`}</div></div>`:""}</div>`};
-  return `<div class="alert info">${HEAD?"Thông báo thành viên gửi khi công việc ở trạng thái <b>Chờ duyệt</b> hoặc <b>Vướng mắc</b>. Bạn có thể phản hồi trực tiếp, thành viên sẽ thấy ngay.":"Khi công việc chuyển sang <b>Chờ duyệt</b> hoặc <b>Vướng mắc</b>, bạn có thể bấm “Báo trưởng ban” trên công việc đó. Tại đây bạn xem các thông báo đã gửi và phản hồi của trưởng ban."}</div>${msgs.length?msgs.map(item).join(""):'<div class="card empty">Chưa có thông báo nào.</div>'}`;
+  return (mode==="db"&&!HEAD&&t.owner===ME&&t.assignedBy&&!t.seen)?`<button class="btn sm pri" data-act="accept" data-id="${t.id}">✓ Đã nhận việc</button>`:"";
 }
 function vTeam(){
   const m=U.month;
   const rows=owners().map(o=>{
     const ts=S.tasks.filter(t=>t.owner===o&&t.month===m);const d=ts.filter(t=>t.status==="done").length;
     const ov=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
-    const rv=ts.filter(t=>t.status==="review").length,bl=ts.filter(t=>t.status==="blocked").length;
     const avg=ts.length?Math.round(ts.reduce((a,t)=>a+(t.status==="done"?100:t.progress||0),0)/ts.length):0;
-    const un=S.inbox.filter(x=>x.owner===o&&!x.read).length;
-    return `<tr data-act="pick" data-id="${esc(o)}" style="cursor:pointer"><td><b>${esc(wn(o))}</b>${o===ME?" (tôi)":""}</td><td>${ts.length}</td><td>${d}</td><td style="min-width:90px"><div class="bar"><i style="width:${avg}%"></i></div></td><td>${avg}%</td><td class="${ov?"due-bad":""}">${ov}</td><td>${rv}</td><td class="${bl?"due-bad":""}">${bl}</td><td>${un?`<span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px">${un}</span>`:""}</td><td><button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
-  const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(t.status==="blocked"||t.status==="review"||(reminderOf(t)&&reminderOf(t).d<0))).sort(sortTasks);
+    return `<tr data-act="pick" data-id="${esc(o)}" style="cursor:pointer"><td><b>${esc(wn(o))}</b>${o===ME?" (tôi)":""}</td><td>${ts.length}</td><td>${d}</td><td style="min-width:90px"><div class="bar"><i style="width:${avg}%"></i></div></td><td>${avg}%</td><td class="${ov?"due-bad":""}">${ov}</td><td><button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
+  const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(reminderOf(t)&&reminderOf(t).d<0)).sort(sortTasks);
   return `<div class="card" style="margin-bottom:12px"><h3>Tiến độ từng thành viên – ${mLabel(m)}</h3>
-   <div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Xong</th><th>Tiến độ</th><th></th><th>Quá hạn</th><th>Chờ duyệt</th><th>Vướng mắc</th><th>Thông báo mới</th><th></th></tr>${rows}</table></div>
+   <div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Xong</th><th>Tiến độ</th><th></th><th>Quá hạn</th><th></th></tr>${rows}</table></div>
    <div class="mut" style="font-size:12px;margin-top:6px">Bấm vào một dòng để xem chi tiết công việc của thành viên đó. Thành viên chỉ hiện ở đây sau khi đã mở trang ít nhất một lần.</div></div>
-   <div class="card"><h3>⚠ Cần trưởng ban chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc chờ duyệt, vướng mắc hay quá hạn.</div>'}</div>`;
+   <div class="card"><h3>⚠ Việc quá hạn cần chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>'}</div>`;
 }
 function memberComments(m){
   const k=[["highlights","Nổi bật"],["issues","Khó khăn"],["proposals","Đề xuất"],["nextPlan","Kế hoạch tháng sau"]];
@@ -536,7 +487,6 @@ async function saveTask(){
   if(HEAD&&D.owner!==ME&&(!old||old.owner!==D.owner)){const prev=old?old.owner:null;D.assignedBy=ME;D.assignedAt=Date.now();D.seen=false;if(!D.assignee||(prev&&D.assignee===wn(prev)))D.assignee=wn(D.owner)}
   const o=D;delete o._new;D=null;$("#ov").classList.remove("on");
   U.month=o.month;if(old&&old.owner!==o.owner)await del("tasks",o.id);await save("tasks",o);toast(o.assignedBy&&(!old||old.owner!==o.owner)?"Đã giao việc cho "+wn(o.owner):"Đã lưu công việc");
-  if(o.owner===ME&&!HEAD&&mode==="db"&&(o.status==="review"||o.status==="blocked")&&(!old||old.status!==o.status))openNotify(o.id);
 }
 
 /* ============ Hành động ============ */
@@ -618,12 +568,6 @@ document.addEventListener("click",async e=>{
     case"finish":{const t=find(id);if(t){const c=clean(t);applyStatus(c,"done");save("tasks",c);toast("Đã hoàn thành")}break}
     case"copyprev":copyPrev();break;
     case"carry":carryOver();break;
-    case"notify":openNotify(id);break;
-    case"nfsend":{const t=NF&&NF.id;const x=find(t);if(!x)break;const v=$("#nf_text").value.trim();NF=null;$("#ov").classList.remove("on");await save("inbox",{id:uid("m"),owner:ME,taskId:x.id,taskTitle:x.title,taskStatus:x.status,text:v,createdAt:Date.now(),read:false,reply:""});toast("Đã gửi thông báo cho trưởng ban");break}
-    case"inreply":{const x=S.inbox.find(i=>i.id===id);const v=$("#rp_"+id).value.trim();if(!x||!v){toast("Hãy nhập nội dung phản hồi");break}const c=clean(x);c.reply=v;c.repliedAt=Date.now();c.read=true;c.replySeen=false;save("inbox",c);toast("Đã gửi phản hồi");break}
-    case"inread":{const x=S.inbox.find(i=>i.id===id);if(x){const c=clean(x);c.read=true;save("inbox",c)}break}
-    case"inseen":{const x=S.inbox.find(i=>i.id===id);if(x){const c=clean(x);c.replySeen=true;save("inbox",c)}break}
-    case"decide":decide(id,el.dataset.d);break;
     case"exsave":{const t=find(id);const ta=document.querySelector('[data-exid="'+id+'"]');if(t&&ta){const v=ta.value.trim();const c=clean(t);c.explain=v?{text:v,at:Date.now(),by:ME}:null;await save("tasks",c);toast(v?"Đã lưu giải trình":"Đã xoá giải trình")}break}
     case"accept":{const t=find(id);if(t){const c=clean(t);c.seen=true;c.acceptedAt=Date.now();if(c.status==="todo")applyStatus(c,"doing");save("tasks",c);toast("Đã xác nhận nhận việc")}break}
     case"assign":openTask(null,id);break;
@@ -636,7 +580,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset&&el.dataset.act;
-  if(a==="setst"){const t=find(el.dataset.id);if(t){const c=clean(t);const was=c.status;applyStatus(c,el.value);save("tasks",c);if(c.owner===ME&&!HEAD&&mode==="db"&&was!==c.status&&(c.status==="review"||c.status==="blocked"))openNotify(c.id)}}
+  if(a==="setst"){const t=find(el.dataset.id);if(t){const c=clean(t);applyStatus(c,el.value);save("tasks",c)}}
   else if(a==="who"){U.who=el.value;render()}
   else if(a==="fs"){U.fs=el.value;render()}else if(a==="fa"){U.fa=el.value;render()}else if(a==="fc"){U.fc=el.value;render()}
   else if(a==="fi"){U.fi=el.checked;render()}else if(a==="fh"){U.hideDone=el.checked;render()}
@@ -654,7 +598,7 @@ $("#ov").addEventListener("mousedown",e=>{if(e.target.id==="ov"&&D&&!D.title&&!D
 
 /* ============ Khởi động ============ */
 function startLocal(msg){mode="local";ME="local";HEAD=false;lsLoad();ready=true;setSync(msg||"Lưu trên trình duyệt này");render();remindToast()}
-function remindToast(){const n=allReminders().length,b=inboxBadge();if(n||b)setTimeout(()=>toast((n?"⏰ "+n+" công việc cần nhắc. ":"")+(b?"✉ "+b+" thông báo mới.":"")),600)}
+function remindToast(){const n=allReminders().length;if(n)setTimeout(()=>toast("⏰ Có "+n+" công việc cần nhắc – xem tab “Nhắc việc”"),600)}
 async function resolveNames(){
   if(!USER)return;try{const ids=owners();const ps=await USER.profiles(ids);ids.forEach(i=>{const n=ps&&ps[i]&&ps[i].name;if(n)NAMES[i]=n});
     setSync((HEAD?"Trưởng ban":"Thành viên")+(NAMES[ME]?" – "+NAMES[ME]:"")+" · dữ liệu tự động đồng bộ");render()}catch(e){}
@@ -668,7 +612,7 @@ render();
       ASSETS=as;DL=dl;USER=us;
       if(db&&us){
         DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());U.who=HEAD?"all":"me";
-        let first=0;const NEED=4;
+        let first=0;const NEED=3;
         const fail=e=>{if(!ready){clearTimeout(timer);startLocal("Không đọc được kho dữ liệu chung – đang lưu trên trình duyệt này")}};
         const subs={};
         const subOwner=o=>{
@@ -679,7 +623,6 @@ render();
           mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
           mk("members/"+o+"/notes",a=>{S.notes=S.notes.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
-          mk("inbox/"+o+"/msgs",a=>{S.inbox=S.inbox.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
         };
         subOwner(ME);
         try{const me=await DB.doc("members/"+ME).get();if(!me.exists)await DB.doc("members/"+ME).set({uid:ME,joinedAt:Date.now()})}catch(e){}
