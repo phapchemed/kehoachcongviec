@@ -339,7 +339,7 @@ function taskCard(t,compact){
     ${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
-const vHomeCal=()=>annCard()+(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)} <small class="mut" style="font-weight:400;font-size:12px">· ${lunarSpan(U.month)} · số nhỏ là ngày âm lịch, màu xanh dương là mùng 1 âm</small></h3>`+vCal();
+const vHomeCal=()=>annCard()+(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)}</h3>`+vCal();
 const vNotice=()=>vRemind();
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
