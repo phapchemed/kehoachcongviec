@@ -5,6 +5,7 @@ const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
 const BOT_USER = (process.env.TELEGRAM_BOT_USERNAME || '').replace(/^@/, '');
 const DEV = process.env.DEV_LOGIN === '1';
+const REQUIRE_APPROVAL = process.env.REQUIRE_APPROVAL === '1'; // mặc định: tài khoản mới dùng được ngay
 const HEADS = (process.env.HEAD_IDS || '').split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
 const SECRET = process.env.SESSION_SECRET || (BOT_TOKEN ? crypto.createHash('sha256').update('sess:' + BOT_TOKEN).digest('hex') : 'dev-only-secret');
 const SECURE = process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === '1' : !DEV;
@@ -45,7 +46,7 @@ function verifyTelegram(q) {
 async function loginAs(res, tg) {
   const id = String(tg.id); if (!/^\d+$/.test(id)) return res.status(400).send('ID không hợp lệ');
   const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username || ('Thành viên ' + id);
-  const u = await store.upsertUser({ id, name, username: tg.username || null, photo: tg.photo_url || null });
+  const u = await store.upsertUser({ id, name, username: tg.username || null, photo: tg.photo_url || null }, !REQUIRE_APPROVAL);
   if (isHeadUser(u) && (u.role !== 'head' || !u.approved)) await store.setUser(id, { role: 'head', approved: true });
   setSession(res, id); res.redirect('/');
 }
@@ -72,7 +73,7 @@ const page = (t, body) => `<!DOCTYPE html><html lang="vi"><head><meta charset="u
 const loginPage = () => page('Đăng nhập – Ban Pháp chế', `<h1>⚖️ Ban Pháp chế</h1><p>Kế hoạch &amp; tiến độ công việc hàng tháng.<br>Đăng nhập bằng tài khoản Telegram của bạn.</p>
 ${DEV ? `<form action="/auth/dev" method="get" style="margin-bottom:14px"><input name="id" placeholder="Telegram ID (số)" required style="padding:6px"> <input name="name" placeholder="Tên" style="padding:6px"> <button>Đăng nhập thử</button></form>` : ''}
 ${BOT_USER ? `<script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${esc(BOT_USER)}" data-size="large" data-auth-url="/auth/telegram" data-request-access="write"></script>` : ''}
-<p style="font-size:12px">Lần đầu đăng nhập, tài khoản cần được trưởng ban duyệt.</p>`);
+<p style="font-size:12px">${REQUIRE_APPROVAL ? 'Lần đầu đăng nhập, tài khoản cần được trưởng ban duyệt.' : 'Lần đầu đăng nhập, tài khoản được tạo tự động.'}</p>`);
 const pendingPage = u => page('Chờ duyệt', `<h1>⏳ Đang chờ trưởng ban duyệt</h1><p>Xin chào <b>${esc(u.name)}</b>. Tài khoản Telegram của bạn đã được ghi nhận. Khi trưởng ban duyệt, trang sẽ tự mở.</p><button onclick="fetch('/auth/logout',{method:'POST',headers:{'X-Requested-With':'app'}}).then(()=>location.href='/')">Đăng xuất</button>
 <script>setInterval(()=>fetch('/api/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(m=>{if(m&&m.ok)location.reload()}),8000)</script>`);
 

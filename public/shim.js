@@ -72,8 +72,8 @@
       var who = document.createElement('span'); who.className = 'mut'; who.textContent = me.name; box.appendChild(who);
       var out = mk('Đăng xuất'); out.onclick = function () { api('/auth/logout', { method: 'POST' }).then(function () { location.href = '/'; }); }; box.appendChild(out);
       if (me.role === 'head') {
-        var adm = mk('👥 Duyệt thành viên'); box.insertBefore(adm, out); adm.onclick = openAdmin;
-        var upd = function () { api('/api/users').then(function (r) { return r.json(); }).then(function (u) { var n = u.filter(function (x) { return !x.approved; }).length; adm.textContent = '👥 Duyệt thành viên' + (n ? ' (' + n + ' chờ)' : ''); adm.style.fontWeight = n ? '700' : ''; }).catch(function () {}); };
+        var adm = mk('👥 Thành viên'); box.insertBefore(adm, out); adm.onclick = openAdmin;
+        var upd = function () { api('/api/users').then(function (r) { return r.json(); }).then(function (u) { var n = u.filter(function (x) { return !x.approved; }).length; adm.textContent = '👥 Thành viên'; adm.style.fontWeight = n ? '700' : ''; }).catch(function () {}); };
         upd(); setInterval(upd, 30000); window.__admUpd = upd;
       }
       top.appendChild(box);
@@ -87,11 +87,11 @@
       api('/api/users').then(function (r) { return r.json(); }).then(function (users) {
         md.innerHTML = '';
         var h = document.createElement('h2'); h.textContent = 'Thành viên của ban'; md.appendChild(h);
-        var p = document.createElement('div'); p.className = 'mut'; p.style.marginBottom = '8px'; p.textContent = 'Người mới đăng nhập bằng Telegram sẽ hiện ở đây, chờ bạn duyệt trước khi dùng được.'; md.appendChild(p);
+        var p = document.createElement('div'); p.className = 'mut'; p.style.marginBottom = '8px'; p.textContent = 'Tài khoản Telegram mới tự động dùng được. Bấm “Thu hồi” để chặn một người; bấm “Duyệt” để cho phép lại.'; md.appendChild(p);
         users.sort(function (a, b) { return (a.approved - b.approved) || (a.created_at - b.created_at); }).forEach(function (u) {
           var row = document.createElement('div'); row.className = 'note';
           var tx = document.createElement('div'); tx.className = 'tx';
-          tx.textContent = u.name + (u.username ? ' (@' + u.username + ')' : '') + ' · ID ' + u.id + (u.head ? ' · Trưởng ban' : u.approved ? ' · Đã duyệt' : ' · CHỜ DUYỆT');
+          tx.textContent = u.name + (u.username ? ' (@' + u.username + ')' : '') + ' · ID ' + u.id + (u.head ? ' · Trưởng ban' : u.approved ? ' · Đã duyệt' : ' · ĐÃ BỊ THU HỒI');
           row.appendChild(tx);
           if (!u.head) {
             var b = document.createElement('button'); b.className = 'btn sm' + (u.approved ? ' danger' : ' pri'); b.textContent = u.approved ? 'Thu hồi' : 'Duyệt';

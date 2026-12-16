@@ -7,7 +7,7 @@ Bản này chạy bằng máy chủ Node (`server.js`) và **đăng nhập bằn
 ## Tài khoản
 - Mỗi thành viên đăng nhập bằng Telegram của mình, chỉ thấy và quản lý dữ liệu của mình.
 - **Trưởng ban** là tài khoản có Telegram ID nằm trong biến `HEAD_IDS`: xem dữ liệu cả ban, giao việc, duyệt thành viên.
-- Người mới đăng nhập lần đầu ở trạng thái **chờ duyệt**; trưởng ban duyệt trong nút "👥 Duyệt thành viên".
+- Tài khoản Telegram mới **tự động dùng được** ngay khi đăng nhập lần đầu. Trưởng ban có thể thu hồi quyền một người trong nút "👥 Thành viên". Muốn bắt buộc duyệt trước, đặt biến `REQUIRE_APPROVAL=1`.
 
 ## Cài đặt trên Railway
 1. **Tạo bot Telegram**: chat với [@BotFather](https://t.me/BotFather) → `/newbot` → lấy *token* và *username* của bot.
@@ -21,6 +21,7 @@ Bản này chạy bằng máy chủ Node (`server.js`) và **đăng nhập bằn
 | `TELEGRAM_BOT_USERNAME` | Username bot, không có `@` |
 | `HEAD_IDS` | Telegram ID số của trưởng ban, nhiều người cách nhau bằng dấu phẩy. Lấy ID bằng [@userinfobot](https://t.me/userinfobot) |
 | `SESSION_SECRET` | Chuỗi ngẫu nhiên dài để ký phiên đăng nhập |
+| `REQUIRE_APPROVAL` | Tùy chọn. `1` = tài khoản mới phải được trưởng ban duyệt |
 | `DATABASE_URL` | Do Railway cấp khi thêm Postgres |
 
 5. Deploy. Railway chạy `npm start`.
