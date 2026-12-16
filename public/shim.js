@@ -41,11 +41,12 @@
       };
     }
   };
+  var FN = { dn: 'Doanh nghiệp', yt: 'Y tế', tc: 'Tranh chấp/khiếu nại/lao động' };
   var USER = {
     id: function () { return loadMe().then(function (m) { return m.id; }); },
     canEdit: function () { return loadMe().then(function (m) { return m.role === 'head' || m.role === 'deputy'; }); },
     role: function () { return loadMe().then(function (m) { return m.role; }); },
-    dept: function () { return loadMe().then(function (m) { return m.deptName || ''; }); },
+    dept: function () { return loadMe().then(function (m) { return m.field ? FN[m.field] : ''; }); },
     isOwner: function () { return loadMe().then(function (m) { return m.role === 'head'; }); },
     me: function () { return loadMe().then(function (m) { return { id: m.id, name: m.name }; }); },
     profiles: function (ids) { return api('/api/profiles?ids=' + encodeURIComponent(ids.join(','))).then(function (r) { return r.json(); }); }
@@ -72,9 +73,9 @@
       var top = document.querySelector('#acct') || document.querySelector('.top'); if (!top) return;
       var box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12px';
       var mk = function (t) { var b = document.createElement('button'); b.className = 'btn sm'; b.textContent = t; return b; };
-      var who = document.createElement('span'); var head = me.role === 'head', dep = me.role === 'deputy'; who.textContent = (head ? '👑 Trưởng ban' : dep ? '🛡 Phó phòng' : '👤 Thành viên') + ' · ' + me.name + (me.deptName ? ' · ' + me.deptName : ''); who.style.cssText = 'font-weight:600;padding:2px 8px;border-radius:10px;background:' + (head ? '#fdf0d4;color:#8a5a00' : dep ? '#e3f0e0;color:#2c6b34' : 'var(--soft);color:var(--ink)'); box.appendChild(who);
+      var who = document.createElement('span'); var head = me.role === 'head', dep = me.role === 'deputy'; who.textContent = (head ? '👑 Trưởng ban' : dep ? '🛡 Phó phòng' : '👤 Thành viên') + ' · ' + me.name + (me.field ? ' · ' + FN[me.field] : ''); who.style.cssText = 'font-weight:600;padding:2px 8px;border-radius:10px;background:' + (head ? '#fdf0d4;color:#8a5a00' : dep ? '#e3f0e0;color:#2c6b34' : 'var(--soft);color:var(--ink)'); box.appendChild(who);
       var out = mk('Đăng xuất'); out.onclick = function () { api('/auth/logout', { method: 'POST' }).then(function () { location.href = '/'; }); }; box.appendChild(out);
-      if (me.role === 'deputy') { var adm2 = mk('👥 Thành viên phòng'); box.insertBefore(adm2, out); adm2.onclick = function () { openAdmin(me); }; }
+      if (me.role === 'deputy') { var adm2 = mk('👥 Thành viên'); box.insertBefore(adm2, out); adm2.onclick = function () { openAdmin(me); }; }
       if (me.role === 'head') {
         var adm = mk('👥 Thành viên'); box.insertBefore(adm, out); adm.onclick = function () { openAdmin(me); };
         var rm = mk('📨 Gửi nhắc việc ngay'); box.insertBefore(rm, out);
@@ -97,26 +98,19 @@
     var post = function (id, body) { return api('/api/users/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function () { draw(); if (window.__admUpd) window.__admUpd(); }).catch(function (e) { alert(String(e.message || e).replace(/[{}"]|error:/g, '')); }); };
     var sel = function (opts, val, fn) { var s = document.createElement('select'); s.style.cssText = 'border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 6px;font-size:12px'; opts.forEach(function (o) { var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; if (o[0] === val) op.selected = true; s.appendChild(op); }); s.onchange = function () { fn(s.value); }; return s; };
     function draw() {
-      Promise.all([api('/api/users').then(function (r) { return r.json(); }), api('/api/depts').then(function (r) { return r.json(); })]).then(function (rs) {
-        var users = rs[0], depts = rs[1], dn = {}; depts.forEach(function (d) { dn[d.id] = d.name; });
+      Promise.all([api('/api/users').then(function (r) { return r.json(); }), api('/api/fields').then(function (r) { return r.json(); })]).then(function (rs) {
+        var users = rs[0], fields = rs[1], dn = {}; fields.forEach(function (d) { dn[d.id] = d.name; });
         md.innerHTML = '';
-        var h = document.createElement('h2'); h.textContent = head ? 'Thành viên của ban' : 'Thành viên ' + (me.deptName || 'phòng'); md.appendChild(h);
-        var p = document.createElement('div'); p.className = 'mut'; p.style.marginBottom = '8px'; p.textContent = head ? 'Chọn vai trò (Phó phòng / Thành viên) và phòng cho từng người. Thành viên mới tự chọn phòng khi đăng ký; phó phòng chỉ theo dõi và giao việc cho thành viên cùng phòng.' : 'Danh sách thành viên thuộc phòng của bạn.'; md.appendChild(p);
-        if (head) {
-          var dr = document.createElement('div'); dr.className = 'note'; var dt = document.createElement('div'); dt.className = 'tx'; dt.textContent = 'Phòng: ' + depts.map(function (d) { return d.name; }).join(' · '); dr.appendChild(dt);
-          var rb = document.createElement('button'); rb.className = 'btn sm'; rb.textContent = 'Đổi tên phòng'; rb.onclick = function () {
-            var nl = depts.map(function (d) { var n = prompt('Tên phòng (' + d.id + ')', d.name); return { id: d.id, name: (n || d.name) }; });
-            api('/api/depts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ list: nl }) }).then(draw);
-          }; dr.appendChild(rb); md.appendChild(dr);
-        }
+        var h = document.createElement('h2'); h.textContent = 'Thành viên của ban'; md.appendChild(h);
+        var p = document.createElement('div'); p.className = 'mut'; p.style.marginBottom = '8px'; p.textContent = head ? 'Đặt vai trò “Phó phòng” và chọn mảng công việc (Doanh nghiệp / Y tế …) cho từng người. Phó phòng chỉ xem và giao các công việc thuộc mảng của mình.' : 'Danh sách thành viên của ban.'; md.appendChild(p);
         users.sort(function (a, b) { return (a.approved - b.approved) || ((a.dept || '').localeCompare(b.dept || '')) || (a.created_at - b.created_at); }).forEach(function (u) {
           var row = document.createElement('div'); row.className = 'note'; row.style.flexWrap = 'wrap';
           var tx = document.createElement('div'); tx.className = 'tx';
-          tx.textContent = u.name + (u.username ? ' (@' + u.username + ')' : '') + ' · ' + (u.head ? 'Trưởng ban' : (u.role === 'deputy' ? 'Phó phòng' : 'Thành viên') + ' · ' + (dn[u.dept] || 'chưa chọn phòng')) + (!u.approved ? ' · ĐÃ BỊ THU HỒI' : '');
+          tx.textContent = u.name + (u.username ? ' (@' + u.username + ')' : '') + ' · ' + (u.head ? 'Trưởng ban' : u.role === 'deputy' ? 'Phó phòng · mảng ' + (dn[u.field] || '?') : 'Thành viên') + (!u.approved ? ' · ĐÃ BỊ THU HỒI' : '');
           row.appendChild(tx);
           if (head && !u.head) {
+            row.appendChild(sel([['', '— mảng —']].concat(fields.map(function (d) { return [d.id, d.name]; })), u.field || '', function (v) { post(u.id, { action: 'setfield', field: v }); }));
             row.appendChild(sel([['member', 'Thành viên'], ['deputy', 'Phó phòng']], u.role, function (v) { post(u.id, { action: 'setrole', role: v }); }));
-            row.appendChild(sel([['', '— phòng —']].concat(depts.map(function (d) { return [d.id, d.name]; })), u.dept || '', function (v) { if (v) post(u.id, { action: 'setdept', dept: v }); }));
             var b = document.createElement('button'); b.className = 'btn sm' + (u.approved ? ' danger' : ' pri'); b.textContent = u.approved ? 'Thu hồi' : 'Duyệt';
             b.onclick = function () { post(u.id, { action: u.approved ? 'revoke' : 'approve' }); };
             row.appendChild(b);

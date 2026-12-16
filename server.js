@@ -35,9 +35,10 @@ async function loadUser(req) {
   const [uid, exp] = v.split('.'); if (!/^\d+$/.test(uid) || Number(exp) < Date.now()) return null;
   const u = await store.getUser(uid); if (!u) return null;
   u.head = isHeadUser(u);
-  u.deputy = !u.head && u.role === 'deputy' && !!u.dept;          // phó phòng: quản lý thành viên cùng phòng
+  u.field = FIELD_BY_ID[u.dept] || null;                           // mảng công việc phụ trách (dn / yt / tc)
+  u.deputy = !u.head && u.role === 'deputy' && !!u.field;          // phó phòng: xem & giao việc thuộc mảng của mình
   u.manager = u.head || u.deputy;
-  u.ok = u.head || (!!u.approved && !!u.dept); u.needDept = !u.head && !!u.approved && !u.dept; return u;
+  u.ok = u.head || !!u.approved; return u;
 }
 
 /* ---------- đăng nhập Telegram ---------- */
@@ -64,19 +65,25 @@ async function canAccess(u, p, write) {
   if (s[0] !== 'members') return false;
   if (s.length === 1) return u.manager;         // danh sách thành viên: trưởng ban, phó phòng
   if (u.head || u.id === s[1]) return true;     // dữ liệu mỗi người: chính họ hoặc trưởng ban
-  if (!u.deputy) return false;
-  const t = await store.getUser(s[1]);          // phó phòng: thành viên cùng phòng
-  return !!t && !isHeadUser(t) && t.role !== 'deputy' && t.approved && t.dept === u.dept;
+  return u.deputy && s[2] === 'tasks';          // phó phòng: chỉ công việc (đã lọc theo mảng ở bước sau)
 }
-/* ---------- phòng (đơn vị) ---------- */
-const DEFAULT_DEPTS = [{ id: 'p1', name: 'Phòng 1' }, { id: 'p2', name: 'Phòng 2' }];
-async function getDepts() { const d = await store.getDoc('system/depts'); return d && Array.isArray(d.list) && d.list.length ? d.list : DEFAULT_DEPTS; }
-const deptName = (list, id) => (list.find(d => d.id === id) || {}).name || null;
+/* ---------- mảng công việc: phó phòng chỉ xem/giao việc thuộc mảng của mình ---------- */
+const FIELDS = [{ id: 'dn', name: 'Doanh nghiệp' }, { id: 'yt', name: 'Y tế' }, { id: 'tc', name: 'Tranh chấp/khiếu nại/lao động' }];
+const FIELD_BY_ID = Object.fromEntries(FIELDS.map(f => [f.id, f.name]));
+const isOthersTask = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'tasks';
+async function fieldOk(u, p, write, body) {        // true nếu được thao tác trên tài liệu công việc của người khác
+  if (!isOthersTask(u, p)) return true;
+  if (p.split('/').length < 4) return true;         // truy cập cả bộ sưu tập: lọc từng mục khi trả về
+  const cur = await store.getDoc(p);
+  if (cur && cur.category !== u.field) return false;
+  if (write && body !== undefined && (!body || body.category !== u.field)) return false;
+  return true;
+}
 /* ---------- gửi thông báo sang Telegram ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const h = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 async function pushTelegram(senderId, ann, origin) {
-  const users = (await store.listUsers()).filter(u => (isHeadUser(u) || (u.approved && u.dept)) && u.id !== senderId);
+  const users = (await store.listUsers()).filter(u => (isHeadUser(u) || u.approved) && u.id !== senderId);
   const res = { at: Date.now(), sent: 0, total: users.length, failed: [] };
   if (!BOT_TOKEN) { res.dev = true; return res; }
   const body = String(ann.body || '').slice(0, 3400);
@@ -105,14 +112,14 @@ async function tgSend(chatId, text) {
   } catch (e) { return false; }
 }
 async function collectReminders(today) {
-  const users = (await store.listUsers()).filter(u => isHeadUser(u) || (u.approved && u.dept)), out = [];
+  const users = (await store.listUsers()).filter(u => isHeadUser(u) || u.approved), out = [];
   for (const u of users) {
     const over = [], soon = [];
     for (const { data: t } of await store.listCol('members/' + u.id + '/tasks')) {
       if (!t || t.status === 'done' || t.carried || !t.due) continue;
       if (t.snooze && t.snooze > today) continue;
       const d = dayDiff(t.due, today), lead = t.remindDays == null ? 3 : Number(t.remindDays) || 0;
-      const it = { title: t.title || '(không tên)', due: t.due, d, imp: !!t.important };
+      const it = { title: t.title || '(không tên)', due: t.due, d, imp: !!t.important, cat: t.category };
       if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
     }
     over.sort((a, b) => a.d - b.d); soon.sort((a, b) => a.d - b.d);
@@ -132,16 +139,17 @@ async function runReminders(origin) {
   const today = vnDate(), data = await collectReminders(today), res = { date: today, users: 0, sent: 0, failed: 0 };
   const team = [];
   for (const { user, over, soon } of data) {
-    if (!isHeadUser(user) && user.role !== 'deputy') over.forEach(i => team.push(Object.assign({}, i, { who: user.name, dept: user.dept })));
+    over.forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
     if (!over.length && !soon.length) continue;
     res.users++; (await tgSend(user.id, digest(today, over, soon, origin))) ? res.sent++ : res.failed++; await sleep(60);
   }
   // Trưởng ban: thêm tổng hợp việc quá hạn của cả ban
   // Trưởng ban: tổng hợp cả ban; phó phòng: tổng hợp thành viên cùng phòng
-  for (const m of data.filter(d => isHeadUser(d.user) || (d.user.role === 'deputy' && d.user.dept))) {
-    const head = isHeadUser(m.user), others = team.filter(i => head || i.dept === m.user.dept).sort((a, b) => a.d - b.d);
+  for (const m of data.filter(d => isHeadUser(d.user) || (d.user.role === 'deputy' && FIELD_BY_ID[d.user.dept]))) {
+    const head = isHeadUser(m.user), fname = FIELD_BY_ID[m.user.dept];
+    const others = team.filter(i => i.uid !== m.user.id && (head || i.cat === fname)).sort((a, b) => a.d - b.d);
     if (!others.length) continue;
-    const L = [`👥 <b>BPC Flow – Việc quá hạn của ${head ? 'cả ban' : 'phòng'} (${others.length})</b>`, ''];
+    const L = [`👥 <b>BPC Flow – Việc quá hạn ${head ? 'của cả ban' : 'mảng ' + fname} (${others.length})</b>`, ''];
     others.slice(0, MAXL).forEach(i => L.push(line(i, i.who))); if (others.length > MAXL) L.push(`… và ${others.length - MAXL} việc khác`);
     L.push('', `<a href="${h(origin)}">Mở BPC Flow</a>`);
     (await tgSend(m.user.id, L.join('\n'))) ? res.sent++ : res.failed++; await sleep(60);
@@ -190,20 +198,9 @@ app.get('/auth/telegram', async (req, res) => {
 if (DEV) app.get('/auth/dev', async (req, res) => loginAs(res, { id: req.query.id, first_name: req.query.name || 'Dev ' + req.query.id }));
 app.post('/auth/logout', (req, res) => { clearSession(res); res.json({ ok: true }); });
 
-const deptPage = async u => page('Chọn phòng', `<h1>Chọn phòng của bạn</h1><p>Xin chào <b>${esc(u.name)}</b>. Hãy chọn phòng bạn thuộc về để phó phòng và trưởng ban theo dõi công việc đúng phòng.</p>
-${(await getDepts()).map(d => `<p style="margin:8px 0"><button style="width:100%;padding:11px" data-d="${esc(d.id)}">${esc(d.name)}</button></p>`).join('')}
-<script>document.querySelectorAll('button[data-d]').forEach(b=>b.onclick=()=>fetch('/auth/dept',{method:'POST',credentials:'same-origin',headers:{'X-Requested-With':'app','Content-Type':'application/json'},body:JSON.stringify({dept:b.dataset.d})}).then(r=>r.ok?location.reload():alert('Không lưu được, thử lại')))</script>`);
-app.post('/auth/dept', express.json(), async (req, res) => {
-  const u = await loadUser(req); if (!u) return res.status(401).json({ error: 'unauthorized' });
-  if (req.headers['x-requested-with'] !== 'app') return res.status(403).json({ error: 'csrf' });
-  if (u.dept || isHeadUser(u)) return res.status(400).json({ error: 'Đã có phòng' });       // đổi phòng do trưởng ban thực hiện
-  if (!(await getDepts()).some(d => d.id === (req.body || {}).dept)) return res.status(400).json({ error: 'Phòng không hợp lệ' });
-  await store.setUser(u.id, { dept: req.body.dept }); res.json({ ok: true });
-});
 app.get('/', async (req, res) => {
   const u = await loadUser(req); res.setHeader('Cache-Control', 'no-store');
   if (!u) return res.send(loginPage());
-  if (u.needDept) return res.send(await deptPage(u));
   if (!u.ok) return res.send(pendingPage(u));
   res.type('html').send(INDEX);
 });
@@ -215,15 +212,9 @@ api.use(async (req, res, next) => {
   if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'app') return res.status(403).json({ error: 'csrf' });
   next();
 });
-api.get('/me', async (req, res) => { const l = await getDepts(); res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : req.user.deputy ? 'deputy' : 'member', dept: req.user.dept || null, deptName: deptName(l, req.user.dept), ok: req.user.ok }); });
-api.get('/depts', async (req, res) => res.json(await getDepts()));
-api.post('/depts', express.json(), async (req, res) => {
-  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
-  const list = (req.body && Array.isArray(req.body.list) ? req.body.list : []).slice(0, 12).map(d => ({ id: String(d.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20), name: String(d.name || '').trim().slice(0, 60) })).filter(d => d.id && d.name);
-  if (!list.length || new Set(list.map(d => d.id)).size !== list.length) return res.status(400).json({ error: 'bad list' });
-  await store.setDoc('system/depts', { list }); res.json({ ok: true, list });
-});
-api.use((req, res, next) => (req.path === '/me' || req.path === '/depts' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
+api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : req.user.deputy ? 'deputy' : 'member', field: req.user.field ? req.user.dept : null, ok: req.user.ok }));
+api.get('/fields', (req, res) => res.json(FIELDS));
+api.use((req, res, next) => (req.path === '/me' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
 
 api.get('/events', (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -239,15 +230,17 @@ const pathOk = async (req, res, odd) => {
 api.get('/col', async (req, res) => {
   const p = await pathOk(req, res, true); if (!p) return;
   let docs = await store.listCol(p);
-  if (p === 'members' && !req.user.head) {            // phó phòng chỉ thấy thành viên cùng phòng (và chính mình)
+  if (p === 'members' && !req.user.head) {            // phó phòng: danh sách thành viên đã duyệt (không gồm trưởng ban)
     const us = new Map((await store.listUsers()).map(x => [x.id, x]));
-    docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && !isHeadUser(t) && t.role !== 'deputy' && t.approved && t.dept === req.user.dept); });
+    docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && !isHeadUser(t) && t.approved); });
   }
+  if (isOthersTask(req.user, p)) docs = docs.filter(d => d.data && d.data.category === req.user.field);   // chỉ việc thuộc mảng của mình
   res.json({ docs });
 });
-api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
+api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, false))) return res.status(403).json({ error: 'forbidden' }); const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
 api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = await pathOk(req, res, false); if (!p) return;
+  if (!(await fieldOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
@@ -261,7 +254,7 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
     }).catch(e => console.error('Gửi Telegram lỗi:', e.message));
   }
 });
-api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
+api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
 
 api.post('/reminders/run', async (req, res) => {
   if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
@@ -275,8 +268,8 @@ api.get('/profiles', async (req, res) => {
 api.get('/users', async (req, res) => {
   if (!req.user.manager) return res.status(403).json({ error: 'forbidden' });
   let us = await store.listUsers();
-  if (!req.user.head) us = us.filter(u => u.dept === req.user.dept && !isHeadUser(u));
-  res.json(us.map(u => ({ id: u.id, name: u.name, username: u.username, head: isHeadUser(u), role: isHeadUser(u) ? 'head' : u.role === 'deputy' ? 'deputy' : 'member', dept: u.dept || null, approved: isHeadUser(u) || !!u.approved, created_at: u.created_at })));
+  if (!req.user.head) us = us.filter(u => !isHeadUser(u));
+  res.json(us.map(u => ({ id: u.id, name: u.name, username: u.username, head: isHeadUser(u), role: isHeadUser(u) ? 'head' : u.role === 'deputy' ? 'deputy' : 'member', field: FIELD_BY_ID[u.dept] ? u.dept : null, approved: isHeadUser(u) || !!u.approved, created_at: u.created_at })));
 });
 api.post('/users/:id', express.json(), async (req, res) => {
   if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
@@ -285,10 +278,10 @@ api.post('/users/:id', express.json(), async (req, res) => {
   const a = req.body && req.body.action;
   if (a === 'approve') await store.setUser(u.id, { approved: true });
   else if (a === 'revoke') await store.setUser(u.id, { approved: false });
-  else if (a === 'setdept') { const l = await getDepts(); if (!l.some(d => d.id === req.body.dept)) return res.status(400).json({ error: 'Phòng không hợp lệ' }); await store.setUser(u.id, { dept: req.body.dept }); }
+  else if (a === 'setfield') { if (req.body.field && !FIELD_BY_ID[req.body.field]) return res.status(400).json({ error: 'Mảng không hợp lệ' }); await store.setUser(u.id, { dept: req.body.field || null }); }
   else if (a === 'setrole') {
     const r = req.body.role === 'deputy' ? 'deputy' : 'member';
-    if (r === 'deputy' && !u.dept) return res.status(400).json({ error: 'Thành viên chưa chọn phòng' });
+    if (r === 'deputy' && !FIELD_BY_ID[u.dept]) return res.status(400).json({ error: 'Hãy chọn mảng công việc trước' });
     await store.setUser(u.id, { role: r });
   } else return res.status(400).json({ error: 'bad action' });
   res.json({ ok: true });

@@ -205,7 +205,7 @@ function saveReport(o,m,patch){
 const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false,who:"me"};
 const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"]].concat([["notice",mode==="db"?"Nhắc việc":"Nhắc việc"],["sum","Tổng kết"]]);
 let ISHEAD=false;
-const roleName=()=>ROLE==="head"?"Trưởng ban":ROLE==="deputy"?"Phó phòng":"Thành viên";
+const roleName=()=>ROLE==="head"?"Trưởng ban":ROLE==="deputy"?"Phó phòng "+DEPT:"Thành viên";
 const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
 const inScope=o=>!HEAD||U.who==="all"||o===sc();
 const T=()=>S.tasks.filter(t=>inScope(t.owner));
@@ -490,7 +490,7 @@ function vTeam(){
     const ov=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
     return `<tr data-act="pick" data-id="${esc(o)}" style="cursor:pointer"><td><b>${esc(wn(o))}</b>${o===ME?" (tôi)":""}</td><td>${ts.length}</td><td>${d}</td><td class="${ov?"due-bad":""}">${ov}</td><td><button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
   const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(reminderOf(t)&&reminderOf(t).d<0)).sort(sortTasks);
-  return `<div class="card" style="margin-bottom:12px"><h3>Công việc từng thành viên – ${mLabel(m)}</h3>
+  return `<div class="card" style="margin-bottom:12px"><h3>Công việc từng thành viên – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""}</h3>${ROLE==="deputy"?`<div class="mut" style="font-size:12px;margin:-4px 0 8px">Bạn chỉ thấy các công việc thuộc nhóm “${esc(DEPT)}” của từng thành viên (và công việc của chính bạn).</div>`:""}
    <div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Xong</th><th>Quá hạn</th><th></th></tr>${rows}</table></div>
    <div class="mut" style="font-size:12px;margin-top:6px">Bấm vào một dòng để xem chi tiết công việc của thành viên đó. Thành viên chỉ hiện ở đây sau khi đã mở trang ít nhất một lần.</div></div>
    <div class="card"><h3>⚠ Việc quá hạn cần chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>'}</div>`;
@@ -512,7 +512,7 @@ function openTask(id,presetOwner){
   $("#modal").innerHTML=`<h2>${t?"Chi tiết công việc":"Thêm công việc – "+mLabel(D.month)}</h2>
   <div class="f">
    <label class="w">Tên công việc *<input id="f_title" value="${esc(D.title)}" placeholder="VD: Thẩm định hợp đồng thuê văn phòng…"></label>
-   ${HEAD&&mode==="db"?`<label class="w">📌 Giao cho thành viên<select id="f_owner">${[...new Set([...owners(),D.owner])].map(o=>`<option value="${esc(o)}" ${D.owner===o?"selected":""}>${esc(wn(o))}${o===ME?" (tôi)":""}</option>`).join("")}</select></label>`:""}
+   ${HEAD&&mode==="db"?`<label class="w">📌 Giao cho thành viên${ROLE==="deputy"?`<small class="mut" style="font-weight:400"> · việc giao đi sẽ thuộc nhóm “${esc(DEPT)}”</small>`:""}<select id="f_owner">${[...new Set([...owners(),D.owner])].map(o=>`<option value="${esc(o)}" ${D.owner===o?"selected":""}>${esc(wn(o))}${o===ME?" (tôi)":""}</option>`).join("")}</select></label>`:""}
    <label>Nhóm việc<select id="f_cat"><option value="">— Chọn —</option>${[...CATS,...(D.category&&!CATS.includes(D.category)?[D.category]:[])].map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
    <label>Người phụ trách<input id="f_who" list="people" value="${esc(D.assignee)}"><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
    <label>Mức độ ưu tiên<select id="f_pri">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${D.priority===k?"selected":""}>${v}</option>`).join("")}</select></label>
@@ -558,7 +558,7 @@ async function uploadFiles(e){
 function readForm(){
   if($("#f_ex")){const v=$("#f_ex").value.trim();const keep=D.explain&&D.explain.text===v;D.explain=v?{text:v,at:keep?D.explain.at:Date.now(),by:keep?D.explain.by:ME}:null}
   if($("#f_owner"))D.owner=$("#f_owner").value;
-  D.title=$("#f_title").value.trim();D.category=$("#f_cat").value;D.assignee=$("#f_who").value.trim();D.priority=$("#f_pri").value;
+  D.title=$("#f_title").value.trim();D.category=$("#f_cat").value;if(ROLE==="deputy"&&D.owner!==ME)D.category=DEPT;D.assignee=$("#f_who").value.trim();D.priority=$("#f_pri").value;
   D.status=$("#f_st").value;D.due=$("#f_due").value;D.remindDays=Math.max(0,Number($("#f_rd").value)||0);D.month=$("#f_month").value||U.month;
   D.important=$("#f_imp").checked;D.note=$("#f_note").value;
   document.querySelectorAll("[data-ci]").forEach(el=>D.checklist[el.dataset.ci].done=el.checked);
@@ -725,6 +725,7 @@ render();
             if(o===ME&&!fired){fired=true;first++}
             if(!ready&&first>=NEED){ready=true;clearTimeout(timer);setSync(roleName()+" · dữ liệu tự động đồng bộ");render();remindToast();resolveNames()}else if(ready)render()},fail)};
           mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>normT(Object.assign({},x.d,{owner:o}))))});
+          if(o!==ME&&ROLE==="deputy")return;      // phó phòng chỉ đọc công việc (thuộc mảng của mình) của người khác
           mk("members/"+o+"/notes",a=>{S.notes=S.notes.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
         };
