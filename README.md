@@ -56,3 +56,7 @@ Mỗi sáng (mặc định 8h giờ Việt Nam, biến `REMIND_HOUR`), hệ th�
 - Cookie phiên ký số, `HttpOnly`, `SameSite=Lax`, `Secure` khi chạy HTTPS; thao tác ghi yêu cầu header `X-Requested-With`.
 - Thành viên chỉ đọc/ghi được `members/<ID của mình>/…`; danh sách thành viên và toàn bộ dữ liệu chỉ trưởng ban xem được.
 - Tệp đính kèm chỉ mở được khi đã đăng nhập; tệp không phải ảnh/PDF luôn tải về, không chạy trong trình duyệt.
+
+
+## Quyền với ghi chú và báo cáo
+Ghi chú và báo cáo (nhận xét tháng) chỉ chính chủ được tạo/sửa/xoá. Trưởng ban và phó phòng xem được của mọi thành viên nhưng không sửa (máy chủ trả 403 khi ghi). Công việc: trưởng ban giao/sửa toàn bộ; phó phòng theo mảng được phụ trách.
