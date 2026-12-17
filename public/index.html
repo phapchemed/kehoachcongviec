@@ -124,10 +124,14 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 .att{display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--soft);border-radius:6px;margin-top:5px}
 .att a{flex:1;color:var(--pri);word-break:break-all}
 .chk{display:flex;gap:8px;align-items:center;margin-top:4px}
-.chk input[type=text]{flex:1}
+.f .chk input[type=text]{flex:1;width:auto;min-width:0}
+.f .chk input[type=checkbox]{flex:none;width:auto}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222a38;color:#fff;padding:9px 16px;border-radius:10px;z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.on{opacity:1}
 @media(max-width:640px){.f{grid-template-columns:1fr}.task{grid-template-columns:24px 1fr}.task .side{grid-column:1/-1;flex-direction:row;align-items:center;flex-wrap:wrap}}
+input:disabled,select:disabled,textarea:disabled{opacity:1;color:var(--ink);-webkit-text-fill-color:var(--ink);background:var(--soft);cursor:default}
+.star:disabled{cursor:default;opacity:.7}
+#cm_new{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px;color:var(--ink);resize:vertical}
 </style>
 </head>
 <body>
