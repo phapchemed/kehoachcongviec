@@ -28,7 +28,8 @@ function setSession(res, uid) {
 }
 const clearSession = res => res.setHeader('Set-Cookie', `sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`);
 function cookieOf(req, name) { const m = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '=')); return m ? m.slice(name.length + 1) : ''; }
-const isHeadUser = u => !!u && (u.role === 'head' || HEADS.includes(u.id) || (u.username && HEADS.includes(u.username.toLowerCase())));
+// Trưởng ban chỉ do biến HEAD_IDS quyết định (không đọc role đã lưu), để đổi HEAD_IDS là hết quyền ngay
+const isHeadUser = u => !!u && (HEADS.includes(u.id) || (u.username && HEADS.includes(u.username.toLowerCase())));
 async function loadUser(req) {
   const c = cookieOf(req, 'sid'); const i = c.lastIndexOf('.'); if (i < 0) return null;
   const v = c.slice(0, i); if (!safeEq(sign(v), c.slice(i + 1))) return null;
@@ -54,6 +55,7 @@ async function loginAs(res, tg) {
   const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username || ('Thành viên ' + id);
   const u = await store.upsertUser({ id, name, username: tg.username || null, photo: tg.photo_url || null }, !REQUIRE_APPROVAL);
   if (isHeadUser(u) && (u.role !== 'head' || !u.approved)) await store.setUser(id, { role: 'head', approved: true });
+  else if (!isHeadUser(u) && u.role === 'head') await store.setUser(id, { role: 'member' });   // hết là trưởng ban
   setSession(res, id); res.redirect('/');
 }
 
@@ -313,7 +315,7 @@ app.get('/_blob/:id', async (req, res) => {
 });
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server' }); });
-store.init().then(() => app.listen(PORT, () => {
+store.init().then(async () => { try { for (const u of await store.listUsers()) if (u.role === 'head' && !isHeadUser(u)) await store.setUser(u.id, { role: 'member' }); } catch (e) { console.error('Hạ quyền trưởng ban cũ lỗi:', e.message); } }).then(() => app.listen(PORT, () => {
   console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : ''));
   setInterval(() => remindTick().catch(e => console.error('remindTick', e.message)), 5 * 60 * 1000);
   setTimeout(() => remindTick().catch(e => console.error('remindTick', e.message)), Number(process.env.REMIND_FIRST_TICK_MS || 30000));
