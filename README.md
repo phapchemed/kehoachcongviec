@@ -60,3 +60,7 @@ Mỗi sáng (mặc định 8h giờ Việt Nam, biến `REMIND_HOUR`), hệ th�
 
 ## Quyền với ghi chú và báo cáo
 Ghi chú và báo cáo (nhận xét tháng) chỉ chính chủ được tạo/sửa/xoá. Trưởng ban và phó phòng xem được của mọi thành viên nhưng không sửa (máy chủ trả 403 khi ghi). Công việc: trưởng ban giao/sửa toàn bộ; phó phòng theo mảng được phụ trách.
+
+## Góp ý xây dựng web
+
+Tab **Góp ý** (chỉ có trên bản Railway). Thành viên và phó phòng điền biểu mẫu (chấm điểm 1–5, chọn tab hay dùng, chức năng muốn thêm, nhận xét), có thể chọn **ẩn danh**: khi đó hệ thống không lưu tên hay ID người gửi. Trưởng ban xem tổng hợp điểm, số lượt chọn và từng góp ý, có thể xoá. API: `POST/GET /api/feedback`, `DELETE /api/feedback/:id` (GET/DELETE chỉ trưởng ban).

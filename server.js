@@ -221,6 +221,35 @@ api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, ro
 api.get('/fields', (req, res) => res.json(FIELDS));
 api.use((req, res, next) => (req.path === '/me' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
 
+/* ---------- góp ý xây dựng web ---------- */
+const FB_RATE = ['ease', 'speed', 'mobile', 'remind'];
+const FB_TABS = ['Tổng quan', 'Công việc', 'Nhắc việc', 'Tổng kết'];
+const FB_WANT = ['Xuất báo cáo Word/Excel', 'Thống kê theo quý/năm', 'Gắn nhãn vụ việc', 'Tìm kiếm tài liệu', 'Lịch họp / sự kiện', 'Bình luận trong từng công việc'];
+const FB_TXT = ['unneeded', 'pain', 'wish', 'other'];
+const clip = (v, n) => String(v == null ? '' : v).replace(/\s+$/g, '').slice(0, n);
+api.post('/feedback', express.json({ limit: '64kb' }), async (req, res) => {
+  const b = req.body || {}, d = { at: Date.now(), rate: {}, used: [], want: [] };
+  for (const k of FB_RATE) { const n = Number(b.rate && b.rate[k]); if (Number.isInteger(n) && n >= 1 && n <= 5) d.rate[k] = n; }
+  if (Array.isArray(b.used)) d.used = b.used.filter(x => FB_TABS.includes(x));
+  if (Array.isArray(b.want)) d.want = b.want.filter(x => FB_WANT.includes(x));
+  for (const k of FB_TXT) d[k] = clip(b[k], 2000);
+  d.wantOther = clip(b.wantOther, 300);
+  if (!Object.keys(d.rate).length && !d.used.length && !d.want.length && !FB_TXT.some(k => d[k]) && !d.wantOther) return res.status(400).json({ error: 'empty' });
+  d.anon = b.anon === true;
+  if (!d.anon) { d.authorId = req.user.id; d.authorName = req.user.name; }       // ẩn danh: không lưu bất kỳ thông tin người gửi
+  const id = 'f' + Date.now().toString(36) + crypto.randomBytes(4).toString('hex');
+  await store.setDoc('feedback/' + id, Object.assign({ id }, d)); res.json({ ok: true });
+});
+api.get('/feedback', async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  const docs = (await store.listCol('feedback')).map(x => x.data).filter(Boolean).sort((a, b) => b.at - a.at);
+  res.json({ items: docs.map(x => ({ id: x.id, at: x.at, rate: x.rate, used: x.used, want: x.want, wantOther: x.wantOther, unneeded: x.unneeded, pain: x.pain, wish: x.wish, other: x.other, by: x.anon ? null : x.authorName })) });
+});
+api.delete('/feedback/:id', async (req, res) => {
+  if (!req.user.head || !/^f[a-z0-9]+$/.test(req.params.id)) return res.status(403).json({ error: 'forbidden' });
+  await store.delDoc('feedback/' + req.params.id); res.json({ ok: true });
+});
+
 api.get('/events', (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.write('retry: 3000\n\n'); const c = { res, user: req.user }; clients.add(c);
