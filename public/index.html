@@ -14,47 +14,49 @@
   --bg:#101a27;--card:#182535;--ink:#e6eef8;--mut:#9bb0c6;--line:#27384d;--pri:#8ec1f0;--pri-ink:#0b2037;
   --ok:#78d4a3;--warn:#e8b563;--bad:#f08aa0;--info:#7ec0ea;--soft:#1f2f43;--side:#0c1521;--side-ink:#bcd0e4;}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+html{-webkit-text-size-adjust:100%;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
 .shell{display:block;min-height:100vh}
 .sidebar{background:var(--side);color:var(--side-ink);padding:8px 24px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;position:sticky;top:0;z-index:30;border-bottom:1px solid var(--line)}
 .brand{padding:0}
-.brand h1{font-size:17px;margin:0;color:var(--ink);line-height:1.2;white-space:nowrap}
-.brand small{display:none;font-size:11.5px;opacity:.75}
-.brand small#sync{display:block;opacity:.6;font-size:11px;margin-top:1px}
+.brand h1{font-size:19px;margin:0;color:var(--ink);line-height:1.2;white-space:nowrap}
+.brand small{display:none;font-size:13px;opacity:.75}
+.brand small#sync{display:block;opacity:.6;font-size:13px;margin-top:1px}
 nav{display:flex;flex-direction:row;gap:4px;flex:1 1 auto;overflow-x:auto}
-nav button{display:flex;align-items:center;gap:7px;border:0;background:none;color:var(--side-ink);padding:9px 14px;border-radius:999px;cursor:pointer;font-size:14px;white-space:nowrap}
+nav button{display:flex;align-items:center;gap:7px;border:0;background:none;color:var(--side-ink);padding:9px 14px;border-radius:999px;cursor:pointer;font-size:16px;white-space:nowrap}
 nav button:hover{background:color-mix(in srgb,var(--pri) 22%,transparent)}
 nav button.on{background:var(--pri);color:var(--pri-ink);font-weight:600}
 nav .ic{text-align:center}
-nav .badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:11px}
-#acct{margin-left:auto;font-size:12.5px}
+nav .badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:13px}
+#acct{margin-left:auto;font-size:14px}
 #acct>div{flex-wrap:wrap;align-items:center!important;gap:6px!important}
-.sidebar .btn{background:var(--card);border-color:var(--line);color:var(--ink);padding:4px 10px;font-size:12.5px}
+.sidebar .btn{background:var(--card);border-color:var(--line);color:var(--ink);padding:4px 10px;font-size:14px}
 .sidebar .btn:hover{background:var(--soft)}
 .content{min-width:0}
 .top{position:static;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(8px);display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--line)}
-#ptitle{font-size:19px;font-weight:700;margin:0 6px 0 0}
+#ptitle{font-size:22px;font-weight:700;margin:0 6px 0 0}
 .top .spacer{flex:1}
 .mnav{display:flex;align-items:center;gap:6px}
-.mnav b{min-width:116px;text-align:center;font-size:15px}
+.mnav b{min-width:116px;text-align:center;font-size:17px}
 .btn{border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:10px;cursor:pointer}
 .btn:hover{background:var(--soft)}
 .btn.pri{background:var(--pri);color:var(--pri-ink);border-color:var(--pri)}
 .btn.pri:hover{filter:brightness(1.08)}
-.btn.sm{padding:3px 8px;font-size:12px}
+.btn.sm{padding:3px 8px;font-size:14px}
 .btn.danger{color:var(--bad)}
-main{max-width:1180px;margin:0 auto;padding:20px 24px 40px}
+main{max-width:1280px;margin:0 auto;padding:20px 24px 40px}
 @media(max-width:860px){.sidebar{padding:8px 12px}.top{padding:10px 14px}main{padding:14px}nav{flex:1 1 100%;order:3}}
 .grid{display:grid;gap:12px}
 .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
 .kpi{padding:18px 20px;border-top:4px solid var(--pri);text-align:left}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:16px;box-shadow:0 2px 8px rgba(60,110,170,.08)}
-.card h3{margin:0 0 8px;font-size:14px}
+.card h3{margin:0 0 8px;font-size:16px}
 .kpi .v{font-size:38px;font-weight:700;line-height:1.1}
-.kpi .l{color:var(--mut);font-size:13px;margin-top:6px}
-.two{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
-.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:var(--soft);color:var(--mut);white-space:nowrap}
+.kpi .l{color:var(--mut);font-size:15px;margin-top:6px}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:14px;background:var(--soft);color:var(--mut);white-space:nowrap}
 .tag.todo{background:var(--soft)}
 .tag.doing{background:#d6e8fa;color:#2a6399}
 .tag.review{background:#efe3fa;color:#7b3fa0}
@@ -73,27 +75,27 @@ main{max-width:1180px;margin:0 auto;padding:20px 24px 40px}
 .task.isdone .ttl{text-decoration:line-through;color:var(--mut)}
 .task .ttl{font-weight:600;cursor:pointer}
 .task .ttl:hover{color:var(--pri)}
-.task .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;color:var(--mut);font-size:12px}
+.task .meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px;color:var(--mut);font-size:14px}
 .task .side{display:flex;flex-direction:column;gap:6px;align-items:flex-end;min-width:150px}
-.star{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:var(--mut);padding:0}
+.star{border:0;background:none;cursor:pointer;font-size:23px;line-height:1;color:var(--mut);padding:0}
 .star.on{color:#e0a100}
 .due-bad{color:var(--bad);font-weight:600}.due-warn{color:var(--warn);font-weight:600}
-select.st{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:2px 4px;font-size:12px}
+select.st{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:2px 4px;font-size:14px}
 .board{display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:10px;overflow-x:auto;padding-bottom:6px}
 .col{background:var(--soft);border-radius:10px;padding:8px;min-height:120px}
-.col h4{margin:2px 4px 8px;font-size:13px;display:flex;justify-content:space-between}
+.col h4{margin:2px 4px 8px;font-size:15px;display:flex;justify-content:space-between}
 .col .task{grid-template-columns:1fr;margin-bottom:6px}
 .col .task .side{align-items:flex-start;min-width:0}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
-.cal .h{font-weight:600;text-align:center;color:var(--mut);font-size:12px;padding:4px}
+.cal .h{font-weight:600;text-align:center;color:var(--mut);font-size:14px;padding:4px}
 .cal .d{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:96px;padding:4px;overflow:hidden}
 .cal .d.out{opacity:.4}.cal .d.today{border-color:var(--pri);box-shadow:0 0 0 1px var(--pri)}
 .cal .d .dh{display:flex;justify-content:space-between;align-items:baseline;gap:4px}
-.cal .d b{font-size:12px;color:var(--mut)}
-.cal .d .lu{font-size:10px;color:var(--mut);opacity:.85;white-space:nowrap}
+.cal .d b{font-size:14px;color:var(--mut)}
+.cal .d .lu{font-size:12px;color:var(--mut);opacity:.85;white-space:nowrap}
 .cal .d .lu.f{color:#2f7fc4;font-weight:700;opacity:1}
-.cal .d .hol{font-size:10px;color:var(--bad);font-weight:600;line-height:1.2;margin-top:1px}
-.cal .it{font-size:11px;padding:1px 5px;margin-top:2px;border-radius:4px;background:var(--soft);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal .d .hol{font-size:12px;color:var(--bad);font-weight:600;line-height:1.2;margin-top:1px}
+.cal .it{font-size:13px;padding:1px 5px;margin-top:2px;border-radius:4px;background:var(--soft);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cal .it.imp{background:#fbe0de;color:#a52b24}.cal .it.fin{text-decoration:line-through;opacity:.6}
 .note{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--soft);margin-bottom:6px}
 .note.urgent{background:#fbe0de;color:#7a1f19}
@@ -105,16 +107,16 @@ select.st{border:1px solid var(--line);background:var(--card);border-radius:6px;
 .empty{padding:24px;text-align:center;color:var(--mut)}
 table.t{width:100%;border-collapse:collapse}
 table.t td,table.t th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-table.t th{color:var(--mut);font-weight:600;font-size:12px}
+table.t th{color:var(--mut);font-weight:600;font-size:14px}
 textarea.big{width:100%;min-height:90px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px}
 pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12px;max-height:480px;overflow:auto;font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}
 /* modal */
 .ov{position:fixed;inset:0;background:rgba(10,14,22,.55);z-index:50;display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px}
 .ov.on{display:flex}
 .modal{background:var(--card);border-radius:14px;width:100%;max-width:720px;padding:18px;border:1px solid var(--line)}
-.modal h2{margin:0 0 12px;font-size:17px}
+.modal h2{margin:0 0 12px;font-size:19px}
 .f{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.f label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:3px}
+.f label{display:flex;flex-direction:column;font-size:14px;color:var(--mut);gap:3px}
 .f label.w{grid-column:1/-1}
 .f input,.f select,.f textarea{color:var(--ink);width:100%}
 .att{display:flex;align-items:center;gap:8px;padding:5px 8px;background:var(--soft);border-radius:6px;margin-top:5px}
@@ -266,11 +268,11 @@ function annCard(){
   const list=U.annAll?all:all.slice(0,3);const seen=annSeenAt();const nu=annUnseen();
   const item=a=>`<div class="note" style="display:block;${a.pinned?"border-left:4px solid #e0a100":""}">
     <div class="row" style="justify-content:space-between"><b>${a.pinned?"📌 ":""}${esc(a.title||"(không tiêu đề)")}${a.createdAt>seen&&a.author!==ME?' <span class="tag blocked">MỚI</span>':""}</b>
-     <span class="mut" style="font-size:12px">${new Date(a.createdAt).toLocaleString("vi-VN")} · ${esc(a.byRole||"Trưởng ban")}</span></div>
+     <span class="mut" style="font-size:14px">${new Date(a.createdAt).toLocaleString("vi-VN")} · ${esc(a.byRole||"Trưởng ban")}</span></div>
     ${a.body?`<div style="white-space:pre-wrap;margin-top:4px;word-break:break-word">${esc(a.body)}</div>`:""}
-    ${ISHEAD&&a.tgResult?`<div class="mut" style="font-size:12px;margin-top:4px">📨 Telegram: ${a.tgResult.status==="sending"?"đang gửi…":a.tgResult.dev?"(chế độ thử, không gửi thật)":"đã gửi "+a.tgResult.sent+"/"+a.tgResult.total}${a.tgResult.failed&&a.tgResult.failed.length?` · chưa gửi được: ${esc(a.tgResult.failed.join(", "))} (người này cần mở bot Telegram và bấm Start)`:""}</div>`:""}
+    ${ISHEAD&&a.tgResult?`<div class="mut" style="font-size:14px;margin-top:4px">📨 Telegram: ${a.tgResult.status==="sending"?"đang gửi…":a.tgResult.dev?"(chế độ thử, không gửi thật)":"đã gửi "+a.tgResult.sent+"/"+a.tgResult.total}${a.tgResult.failed&&a.tgResult.failed.length?` · chưa gửi được: ${esc(a.tgResult.failed.join(", "))} (người này cần mở bot Telegram và bấm Start)`:""}</div>`:""}
     ${ISHEAD?`<div class="row" style="margin-top:6px"><button class="btn sm" data-act="annedit" data-id="${a.id}">Sửa</button><button class="btn sm" data-act="annpin" data-id="${a.id}">${a.pinned?"Bỏ ghim":"Ghim"}</button><button class="btn sm danger" data-act="anndel" data-id="${a.id}">Xoá</button></div>`:""}</div>`;
-  return `<div class="card" style="margin-bottom:12px;border-color:var(--pri)"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">📢 Thông báo chung của Ban Pháp chế${nu?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:12px">${nu} mới</span>`:""}</h3>
+  return `<div class="card" style="margin-bottom:12px;border-color:var(--pri)"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">📢 Thông báo chung của Ban Pháp chế${nu?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:14px">${nu} mới</span>`:""}</h3>
     <div class="row">${nu?'<button class="btn sm" data-act="annseen">✓ Đã xem</button>':""}${ISHEAD?'<button class="btn sm pri" data-act="annnew">+ Đăng thông báo</button>':""}</div></div>
     ${list.length?list.map(item).join(""):`<div class="mut">${ISHEAD?"Chưa có thông báo. Bấm “+ Đăng thông báo” để gửi cho cả ban.":"Chưa có thông báo chung."}</div>`}
     ${all.length>3?`<div style="margin-top:6px"><button class="btn sm" data-act="annall">${U.annAll?"Thu gọn":"Xem tất cả ("+all.length+")"}</button></div>`:""}</div>`;
@@ -282,7 +284,7 @@ function openAnn(id){
    <label class="w">Nội dung<textarea id="an_b" rows="6" placeholder="Nội dung gửi cho toàn ban…">${esc(AN.body)}</textarea></label>
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="an_p" style="width:auto" ${AN.pinned?"checked":""}> 📌 Ghim lên đầu</label></div>
    ${window.PHAPCHE_TG?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="an_tg" ${a?"":"checked"}> 📨 ${a?"Gửi lại":"Gửi"} thông báo này sang Telegram cho cả ban</label>`:""}
-   <div class="mut" style="font-size:12px;margin-top:6px">Thông báo hiển thị công khai cho mọi thành viên của ban.</div>
+   <div class="mut" style="font-size:14px;margin-top:6px">Thông báo hiển thị công khai cho mọi thành viên của ban.</div>
    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="annsave" type="button">${a?"Lưu":"Đăng"}</button></div>`;
   $("#ov").classList.add("on");setTimeout(()=>$("#an_t").focus(),30);
 }
@@ -336,7 +338,7 @@ function taskCard(t,compact){
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
      ${na?`<span>📎 ${na}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
-    ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:12px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
+    ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
    <div class="side"><select class="st" data-act="setst" data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     ${nb}</div></div>`;
 }
@@ -361,10 +363,10 @@ function vHome0(){
     <div class="card"><h3>📌 Ghi chú quan trọng cần ưu tiên</h3>
      <div class="row" style="margin-bottom:8px"><input id="nt" placeholder="Nhập ghi chú…" style="flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px" data-keep-enter="1">
       <select id="nl" style="border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px"><option value="urgent">🔴 Khẩn</option><option value="note">🟡 Lưu ý</option></select><button class="btn pri" data-act="addnote">Ghim</button></div>
-     ${notes.length?notes.map(n=>`<div class="note ${n.level==="urgent"?"urgent":""}"><div class="tx">${n.level==="urgent"?"🔴 ":"🟡 "}${esc(n.text)}<div class="mut" style="font-size:11px">${new Date(n.createdAt).toLocaleDateString("vi-VN")}</div></div><button class="btn sm" data-act="notedone" data-id="${n.id}" title="Đã xử lý">✓ Xong</button><button class="btn sm danger" data-act="notedel" data-id="${n.id}" title="Xoá">✕</button></div>`).join(""):`<div class="mut">Chưa có ghi chú ghim.</div>`}
+     ${notes.length?notes.map(n=>`<div class="note ${n.level==="urgent"?"urgent":""}"><div class="tx">${n.level==="urgent"?"🔴 ":"🟡 "}${esc(n.text)}<div class="mut" style="font-size:13px">${new Date(n.createdAt).toLocaleDateString("vi-VN")}</div></div><button class="btn sm" data-act="notedone" data-id="${n.id}" title="Đã xử lý">✓ Xong</button><button class="btn sm danger" data-act="notedel" data-id="${n.id}" title="Xoá">✕</button></div>`).join(""):`<div class="mut">Chưa có ghi chú ghim.</div>`}
     </div>
     <div class="card"><h3>⏰ Sắp đến hạn / quá hạn</h3>
-     ${rem.length?rem.map(x=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${x.t.id}"><div class="tx"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b> · ${x.t.important?"★ ":""}${esc(x.t.title)}<div class="mut" style="font-size:12px">${esc(x.t.assignee||"")} ${x.t.due?"· hạn "+fdate(x.t.due):""}</div></div></div>`).join("")+(allReminders().length>5?`<button class="btn sm" data-act="tab" data-v="notice">Xem tất cả (${allReminders().length})</button>`:""):`<div class="mut">Không có việc nào cần nhắc 🎉</div>`}
+     ${rem.length?rem.map(x=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${x.t.id}"><div class="tx"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b> · ${x.t.important?"★ ":""}${esc(x.t.title)}<div class="mut" style="font-size:14px">${esc(x.t.assignee||"")} ${x.t.due?"· hạn "+fdate(x.t.due):""}</div></div></div>`).join("")+(allReminders().length>5?`<button class="btn sm" data-act="tab" data-v="notice">Xem tất cả (${allReminders().length})</button>`:""):`<div class="mut">Không có việc nào cần nhắc 🎉</div>`}
     </div>
     <div class="card" style="grid-column:1/-1"><h3>★ Công việc ưu tiên chưa hoàn thành – ${mLabel(U.month)}</h3>
      ${imp.length?imp.sort(sortTasks).map(t=>taskCard(t)).join(""):`<div class="mut">Chưa có việc nào được đánh dấu ưu tiên (bấm ☆ ở mỗi công việc).</div>`}</div>
@@ -451,7 +453,7 @@ function buildReport(m){
 function vSum(){
   const m=U.month;const s=stats(m);const nm=addMonth(m,1);const allv=HEAD&&U.who==="all";const own=allv?null:sc();const r=own?repOf(own,m):{};const ro=own!==ME;
   const exList=s.ts.filter(t=>needsExplain(t)).sort(sortTasks);const exMiss=exList.filter(t=>!hasEx(t)).length;
-  const exCard=`<div class="card" style="margin-bottom:12px"><h3>⚠ Giải trình công việc quá hạn / trễ hạn — ${exMiss?`<span class="due-bad">${exMiss} chưa giải trình</span>`:"đã đủ"} (${exList.length} việc)</h3>${exList.length?exList.map(t=>`<div class="note" style="display:block"><div><b>${esc(t.title)}</b> <span class="tag blocked">${esc(needsExplain(t))}</span>${allv?` <span class="tag">${esc(wn(t.owner))}</span>`:""} <span class="mut" style="font-size:12px">${t.due?"hạn "+fdate(t.due):""}</span></div><textarea class="big" style="min-height:56px;margin-top:6px" data-keep data-exid="${t.id}" placeholder="Nêu nguyên nhân, biện pháp khắc phục, thời hạn dự kiến…">${esc(t.explain?t.explain.text:"")}</textarea><div style="margin-top:4px"><button class="btn sm pri" data-act="exsave" data-id="${t.id}">Lưu giải trình</button></div></div>`).join(""):'<div class="mut">Không có việc quá hạn nào cần giải trình ✓</div>'}</div>`;
+  const exCard=`<div class="card" style="margin-bottom:12px"><h3>⚠ Giải trình công việc quá hạn / trễ hạn — ${exMiss?`<span class="due-bad">${exMiss} chưa giải trình</span>`:"đã đủ"} (${exList.length} việc)</h3>${exList.length?exList.map(t=>`<div class="note" style="display:block"><div><b>${esc(t.title)}</b> <span class="tag blocked">${esc(needsExplain(t))}</span>${allv?` <span class="tag">${esc(wn(t.owner))}</span>`:""} <span class="mut" style="font-size:14px">${t.due?"hạn "+fdate(t.due):""}</span></div><textarea class="big" style="min-height:56px;margin-top:6px" data-keep data-exid="${t.id}" placeholder="Nêu nguyên nhân, biện pháp khắc phục, thời hạn dự kiến…">${esc(t.explain?t.explain.text:"")}</textarea><div style="margin-top:4px"><button class="btn sm pri" data-act="exsave" data-id="${t.id}">Lưu giải trình</button></div></div>`).join(""):'<div class="mut">Không có việc quá hạn nào cần giải trình ✓</div>'}</div>`;
   const barRows=a=>a.length?`<table class="t">${a.map(([k,v])=>`<tr><td>${esc(k)}</td><td style="text-align:right;white-space:nowrap">${v.d}/${v.n} hoàn thành</td></tr>`).join("")}</table>`:`<div class="mut">Chưa có dữ liệu.</div>`;
   const ta=(k,l,ph)=>allv?"":`<label class="mut" style="display:block;margin-top:8px">${l}</label><textarea class="big" data-keep data-rf="${k}" ${ro?"readonly":""} placeholder="${ph}">${esc(r[k]||"")}</textarea>`;
   return `<div class="grid kpis" style="margin-bottom:12px">
@@ -479,7 +481,7 @@ function vSum(){
 
 /* ============ Thông báo, cả ban ============ */
 function newAssigned(){return mode==="db"&&!HEAD?S.tasks.filter(t=>t.owner===ME&&t.assignedBy&&!t.seen&&t.status!=="done"):[]}
-function newBanner(){const a=newAssigned();return a.length?`<div class="alert warn">📌 Bạn có <b>${a.length}</b> việc mới được trưởng ban giao: ${a.slice(0,5).map(t=>`<a href="#" data-act="edit" data-id="${t.id}" style="color:var(--pri)">${esc(t.title)}</a>`).join(" · ")}${a.length>5?" …":""}<div class="mut" style="font-size:12px">Bấm “✓ Đã nhận việc” trên từng việc để xác nhận với trưởng ban.</div></div>`:""}
+function newBanner(){const a=newAssigned();return a.length?`<div class="alert warn">📌 Bạn có <b>${a.length}</b> việc mới được trưởng ban giao: ${a.slice(0,5).map(t=>`<a href="#" data-act="edit" data-id="${t.id}" style="color:var(--pri)">${esc(t.title)}</a>`).join(" · ")}${a.length>5?" …":""}<div class="mut" style="font-size:14px">Bấm “✓ Đã nhận việc” trên từng việc để xác nhận với trưởng ban.</div></div>`:""}
 function notifyBtn(t){
   return (mode==="db"&&!HEAD&&t.owner===ME&&t.assignedBy&&!t.seen)?`<button class="btn sm pri" data-act="accept" data-id="${t.id}">✓ Đã nhận việc</button>`:"";
 }
@@ -490,9 +492,9 @@ function vTeam(){
     const ov=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
     return `<tr data-act="pick" data-id="${esc(o)}" style="cursor:pointer"><td><b>${esc(wn(o))}</b>${o===ME?" (tôi)":""}</td><td>${ts.length}</td><td>${d}</td><td class="${ov?"due-bad":""}">${ov}</td><td><button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
   const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(reminderOf(t)&&reminderOf(t).d<0)).sort(sortTasks);
-  return `<div class="card" style="margin-bottom:12px"><h3>Công việc từng thành viên – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""}</h3>${ROLE==="deputy"?`<div class="mut" style="font-size:12px;margin:-4px 0 8px">Bạn chỉ thấy các công việc thuộc nhóm “${esc(DEPT)}” của từng thành viên (và công việc của chính bạn).</div>`:""}
+  return `<div class="card" style="margin-bottom:12px"><h3>Công việc từng thành viên – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""}</h3>${ROLE==="deputy"?`<div class="mut" style="font-size:14px;margin:-4px 0 8px">Bạn chỉ thấy các công việc thuộc nhóm “${esc(DEPT)}” của từng thành viên (và công việc của chính bạn).</div>`:""}
    <div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Xong</th><th>Quá hạn</th><th></th></tr>${rows}</table></div>
-   <div class="mut" style="font-size:12px;margin-top:6px">Bấm vào một dòng để xem chi tiết công việc của thành viên đó. Thành viên chỉ hiện ở đây sau khi đã mở trang ít nhất một lần.</div></div>
+   <div class="mut" style="font-size:14px;margin-top:6px">Bấm vào một dòng để xem chi tiết công việc của thành viên đó. Thành viên chỉ hiện ở đây sau khi đã mở trang ít nhất một lần.</div></div>
    <div class="card"><h3>⚠ Việc quá hạn cần chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>'}</div>`;
 }
 function memberComments(m){
@@ -523,12 +525,12 @@ function openTask(id,presetOwner){
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="f_imp" style="width:auto" ${D.important?"checked":""}> <b style="color:#e0a100">★ Đánh dấu công việc quan trọng cần ưu tiên</b></label>
    <label class="w">Ghi chú / nội dung xử lý<textarea id="f_note" rows="3">${esc(D.note)}</textarea></label>
    ${(()=>{const r=needsExplain(D);return r||hasEx(D)?exField(D,r):""})()}
-   <div class="w" style="grid-column:1/-1"><div style="font-size:12px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
+   <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
      <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
-   <div class="w" style="grid-column:1/-1"><div style="font-size:12px;color:var(--mut)">Tài liệu đính kèm</div><div id="atts"></div>
-     <div class="row" style="margin-top:6px">${ASSETS?`<input type="file" id="f_file" multiple style="flex:1">`:`<span class="mut" style="flex:1;font-size:12px">Tải tệp lên chưa khả dụng ở chế độ này – dùng liên kết tài liệu bên dưới.</span>`}</div>
+   <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Tài liệu đính kèm</div><div id="atts"></div>
+     <div class="row" style="margin-top:6px">${ASSETS?`<input type="file" id="f_file" multiple style="flex:1">`:`<span class="mut" style="flex:1;font-size:14px">Tải tệp lên chưa khả dụng ở chế độ này – dùng liên kết tài liệu bên dưới.</span>`}</div>
      <div class="row" style="margin-top:6px"><input id="l_name" placeholder="Tên tài liệu" style="flex:1;min-width:120px"><input id="l_url" placeholder="https://… (liên kết Drive/SharePoint…)" style="flex:2;min-width:180px"><button class="btn sm" data-act="linkadd" type="button">+ Thêm liên kết</button></div>
-     <div id="upmsg" class="mut" style="font-size:12px"></div></div>
+     <div id="upmsg" class="mut" style="font-size:14px"></div></div>
   </div>
   <div class="row" style="margin-top:16px;justify-content:space-between"><div>${t&&!isLocked(t)?`<button class="btn danger" data-act="taskdel" type="button">Xoá công việc</button>`:""}</div>
    <div class="row"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="tasksave" type="button">Lưu</button></div></div>`;
@@ -543,7 +545,7 @@ function drawChk(){
   $("#chk").innerHTML=D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
 }
 function drawAtts(){
-  $("#atts").innerHTML=D.attachments.map((a,i)=>`<div class="att">📎 <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a><span class="mut" style="font-size:11px">${a.size?fsize(a.size):"liên kết"}</span><button class="btn sm danger" data-act="attdel" data-i="${i}" type="button">✕</button></div>`).join("")||`<div class="mut" style="font-size:12px">Chưa có tài liệu.</div>`;
+  $("#atts").innerHTML=D.attachments.map((a,i)=>`<div class="att">📎 <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a><span class="mut" style="font-size:13px">${a.size?fsize(a.size):"liên kết"}</span><button class="btn sm danger" data-act="attdel" data-i="${i}" type="button">✕</button></div>`).join("")||`<div class="mut" style="font-size:14px">Chưa có tài liệu.</div>`;
 }
 function addChk(){const el=$("#chk_new");const v=el.value.trim();if(!v)return;D.checklist.push({t:v,done:false});el.value="";drawChk()}
 async function uploadFiles(e){
