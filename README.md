@@ -64,3 +64,5 @@ Ghi chú và báo cáo (nhận xét tháng) chỉ chính chủ được tạo/s�
 ## Bình luận công việc
 
 Trưởng ban và phó phòng (với việc thuộc mảng của mình) viết bình luận trong cửa sổ chi tiết từng công việc. Chủ công việc chỉ xem được. Bình luận lưu tại `members/{chủ việc}/comments/{id}`; chỉ tác giả được xoá bình luận của mình, trưởng ban xoá được mọi bình luận. Tên người bình luận do máy chủ ghi, không giả được.
+
+Công việc của thành viên: trưởng ban và phó phòng **chỉ xem và bình luận**. Chỉ được tạo mới (giao việc) và sửa/xoá việc do chính mình giao (`assignedBy`); máy chủ từ chối mọi thao tác ghi khác lên việc của người khác.

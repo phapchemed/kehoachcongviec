@@ -186,13 +186,15 @@ function setSync(t){$("#sync").textContent=t}
 const clean=o=>JSON.parse(JSON.stringify(o));
 const pathOf=(kind,o)=>kind==="announcements"?"announcements/"+o.id:kind==="inbox"?"inbox/"+o.owner+"/msgs/"+o.id:"members/"+o.owner+"/"+kind+"/"+o.id;
 async function save(kind,obj){
+  if(kind==="tasks"){const o0=S.tasks.find(x=>x.id===obj.id);if(o0&&!canEditTask(o0)){toast("Bạn chỉ xem và bình luận, không sửa công việc của thành viên");render();return}}
   obj.updatedAt=Date.now();if(!obj.owner)obj.owner=ME;
   const arr=S[kind];const i=arr.findIndex(x=>x.id===obj.id);if(i>=0)arr[i]=obj;else arr.push(obj);
   if(mode==="db"){render();try{await DB.doc(pathOf(kind,obj)).set(clean(obj))}catch(e){toast("Không lưu được: "+(e&&e.message||e))}}
   else{lsSave();render()}
 }
 async function del(kind,id){
-  const arr=S[kind];const i=arr.findIndex(x=>x.id===id);if(i<0)return;const o=arr[i];arr.splice(i,1);
+  const arr=S[kind];const i=arr.findIndex(x=>x.id===id);if(i<0)return;const o=arr[i];
+  if(kind==="tasks"&&!canEditTask(o)){toast("Bạn chỉ xem và bình luận, không xoá công việc của thành viên");return}arr.splice(i,1);
   if(mode==="db"){render();try{await DB.doc(pathOf(kind,o)).delete()}catch(e){toast("Không xoá được")}}else{lsSave();render()}
 }
 const repOf=(o,m)=>((S.reports[o]||{})[m])||{};
@@ -335,13 +337,13 @@ function taskCard(t,compact){
   const due=t.due?`<span class="${r?(r.lv==="bad"?"due-bad":"due-warn"):""}">Hạn ${fdate(t.due)}${r?" · "+r.txt:""}</span>`:`<span>Chưa đặt hạn</span>`;
   const nb=notifyBtn(t);const na=(t.attachments||[]).length,nc=(t.checklist||[]),ncd=nc.filter(x=>x.done).length;
   return `<div class="task ${t.important?"imp":""} ${t.status==="done"?"isdone":""}">
-   ${compact?"":`<button class="star ${t.important?"on":""}" data-act="star" data-id="${t.id}" title="Đánh dấu ưu tiên">${t.important?"★":"☆"}</button>`}
+   ${compact?"":`<button class="star ${t.important?"on":""}" ${canEditTask(t)?"":"disabled "}data-act="star" data-id="${t.id}" title="Đánh dấu ưu tiên">${t.important?"★":"☆"}</button>`}
    <div><div class="ttl" data-act="edit" data-id="${t.id}">${compact&&t.important?"★ ":""}${esc(t.title)}</div>
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
      ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
     ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
-   <div class="side"><select class="st" data-act="setst" data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
+   <div class="side"><select class="st" data-act="setst" ${canEditTask(t)?"":"disabled "}data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     ${nb}</div></div>`;
 }
 const vHome=()=>newBanner()+vHome0();
@@ -507,6 +509,7 @@ function memberComments(m){
 
 /* ============ Hộp thoại công việc ============ */
 let D=null;
+const canEditTask=t=>mode!=="db"||!t||t._new||t.owner===ME||(!!t.assignedBy&&t.assignedBy===ME);
 const isLocked=t=>!HEAD&&mode==="db"&&!!t&&!!t.assignedBy&&!t._new;
 /* ---------- bình luận công việc ---------- */
 const cmOf=tid=>S.comments.filter(c=>c.task===tid).sort((a,b)=>a.at-b.at);
@@ -557,6 +560,11 @@ function openTask(id,presetOwner){
   <div class="row" style="margin-top:16px;justify-content:space-between"><div>${t&&!isLocked(t)?`<button class="btn danger" data-act="taskdel" type="button">Xoá công việc</button>`:""}</div>
    <div class="row"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="tasksave" type="button">Lưu</button></div></div>`;
   drawChk();drawAtts();drawCm();
+  if(t&&!canEditTask(t)){
+    document.querySelectorAll("#modal input,#modal select,#modal textarea").forEach(e=>{if(e.id!=="cm_new")e.disabled=true});
+    document.querySelectorAll('#modal [data-act="tasksave"],#modal [data-act="taskdel"],#modal [data-act="chkadd"],#modal [data-act="chkdel"],#modal [data-act="attdel"],#modal [data-act="linkadd"],#modal #chk_new,#modal #f_file,#modal #l_name,#modal #l_url').forEach(e=>e.style.display="none");
+    $("#modal h2").insertAdjacentHTML("afterend",'<div class="alert info" style="margin-bottom:10px">👁 Bạn chỉ xem và bình luận. Công việc của thành viên do chính thành viên chỉnh sửa.</div>');
+  }
   if(isLocked(D)){["f_title","f_cat","f_due","f_pri","f_month","f_imp"].forEach(i=>{const e=$("#"+i);if(e)e.disabled=true});
     $("#modal h2").insertAdjacentHTML("afterend",'<div class="alert info" style="margin-bottom:10px">📌 Việc do trưởng ban giao: tên, nhóm việc, hạn, mức ưu tiên, tháng và đánh dấu quan trọng do trưởng ban quyết định. Bạn cập nhật trạng thái, tiến độ, ghi chú, checklist và tài liệu.</div>')}
   const ff=$("#f_file");if(ff)ff.onchange=uploadFiles;

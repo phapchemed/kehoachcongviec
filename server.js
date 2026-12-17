@@ -85,6 +85,15 @@ async function fieldOk(u, p, write, body) {        // true nếu được thao t
   if (write && body !== undefined && (!body || body.category !== u.field)) return false;
   return true;
 }
+/* công việc của thành viên: trưởng ban, phó phòng chỉ xem + bình luận; chỉ tạo mới (giao việc) và sửa/xoá việc do chính mình giao */
+async function assignOk(u, p, write, body) {
+  const s = p.split('/');
+  if (!write || s[0] !== 'members' || s[2] !== 'tasks' || s[1] === u.id || s.length !== 4) return true;
+  const cur = await store.getDoc(p);
+  if (cur && cur.assignedBy !== u.id) return false;
+  if (body !== undefined && (!body || body.assignedBy !== u.id)) return false;
+  return true;
+}
 /* bình luận công việc: chỉ tác giả sửa/xoá (trưởng ban được xoá mọi bình luận); phó phòng chỉ đọc/viết bình luận của việc thuộc mảng mình */
 const isOthersCm = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'comments';
 async function commentOk(u, p, write, body) {
@@ -261,7 +270,7 @@ api.get('/col', async (req, res) => {
 api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, false)) || !(await commentOk(req.user, p, false))) return res.status(403).json({ error: 'forbidden' }); const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
 api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = await pathOk(req, res, false); if (!p) return;
-  if (!(await fieldOk(req.user, p, true, req.body)) || !(await commentOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
+  if (!(await fieldOk(req.user, p, true, req.body)) || !(await assignOk(req.user, p, true, req.body)) || !(await commentOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
@@ -275,7 +284,7 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
     }).catch(e => console.error('Gửi Telegram lỗi:', e.message));
   }
 });
-api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true)) || !(await commentOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
+api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true)) || !(await assignOk(req.user, p, true)) || !(await commentOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
 
 api.post('/reminders/run', async (req, res) => {
   if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
