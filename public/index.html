@@ -207,7 +207,7 @@ function saveReport(o,m,patch){
 
 /* ============ Trạng thái giao diện ============ */
 const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false,who:"me"};
-const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"]].concat([["notice","Nhắc việc"],["sum","Tổng kết"]],window.PHAPCHE_TG?[["fb","Góp ý"]]:[]);
+const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"]].concat([["notice",mode==="db"?"Nhắc việc":"Nhắc việc"],["sum","Tổng kết"]]);
 let ISHEAD=false;
 const roleName=()=>ROLE==="head"?"Trưởng ban":ROLE==="deputy"?"Phó phòng "+DEPT:"Thành viên";
 const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
@@ -318,7 +318,7 @@ function render(){
   if(ae&&ae.dataset&&ae.dataset.keep!==undefined&&!$("#ov").classList.contains("on"))return; // đang gõ báo cáo
   $("#mlabel").textContent=mLabel(U.month);
   const rem=allReminders();
-  const TB=tabsFor();const IC={home:"🏠",tasks:"✅",notice:"⏰",sum:"📊",fb:"💬"};$("#ptitle").textContent=(TB.find(x=>x[0]===U.tab)||["",""])[1];document.querySelector(".mnav").style.display=U.tab==="fb"?"none":"";document.querySelector(".top>.btn.pri").style.display=U.tab==="fb"?"none":"";if(!TB.some(x=>x[0]===U.tab))U.tab="home";
+  const TB=tabsFor();const IC={home:"🏠",tasks:"✅",notice:"⏰",sum:"📊"};$("#ptitle").textContent=(TB.find(x=>x[0]===U.tab)||["",""])[1];if(!TB.some(x=>x[0]===U.tab))U.tab="home";
   $("#tabs").innerHTML=TB.map(([k,l])=>`<button data-act="tab" data-v="${k}" class="${U.tab===k?"on":""}"><span class="ic">${IC[k]||"•"}</span><span>${l}</span>${k==="home"&&annUnseen()?`<span class="badge">${annUnseen()}</span>`:""}${k==="notice"&&rem.length?`<span class="badge">${rem.length}</span>`:""}${k==="tasks"&&newAssigned().length?`<span class="badge">${newAssigned().length}</span>`:""}</button>`).join("");
   const w=$("#who"),ms=$("#modesw");
   if(HEAD&&mode==="db"){
@@ -326,7 +326,7 @@ function render(){
     ms.innerHTML=`<button class="btn ${allm?"pri":""}" data-act="mode" data-v="head" style="border-radius:8px 0 0 8px">${ROLE==="deputy"?"🛡 Cả phòng":"👑 Trưởng ban"}</button><button class="btn ${allm?"":"pri"}" data-act="mode" data-v="member" style="border-radius:0 8px 8px 0">👤 Thành viên</button>`;
     if(!allm){const sig=owners().map(o=>o+wn(o)).join("|");if(w.dataset.sig!==sig){w.dataset.sig=sig;w.innerHTML=`<option value="me">Của tôi</option>`+owners().filter(o=>o!==ME).map(o=>`<option value="${esc(o)}">${esc(wn(o))}</option>`).join("")}w.value=U.who;w.style.display=""}else w.style.display="none";
   }else{ms.style.display="none";w.style.display="none"}
-  const fn={home:vHomeCal,tasks:vTasks,notice:vNotice,sum:vSum,fb:vFeedback}[U.tab];
+  const fn={home:vHomeCal,tasks:vTasks,notice:vNotice,sum:vSum}[U.tab];
   $("#app").innerHTML=(HEAD&&U.who!=="all"&&U.who!=="me"?`<div class="alert info">👤 Đang xem công việc của <b>${esc(wn(U.who))}</b>. Bấm “${ROLE==="deputy"?"🛡 Cả phòng":"👑 Trưởng ban"}” để quay lại tổng hợp.</div>`:"")+fn();
   document.title=(rem.length?"("+rem.length+") ":"")+"BPC Flow – Ban Pháp chế";
 }
@@ -346,57 +346,6 @@ function taskCard(t,compact){
 }
 const vHome=()=>newBanner()+vHome0();
 const vHomeCal=()=>annCard()+(HEAD&&mode==="db"&&U.who==="all"?vTeam():vHome())+`<h3 style="margin:20px 0 8px">📅 Lịch ${mLabel(U.month)}</h3>`+vCal();
-/* ---------- Góp ý xây dựng web (chỉ bản có máy chủ) ---------- */
-const FBQ=[["ease","Dễ dùng: web dễ thao tác đến mức nào?"],["speed","Tốc độ và độ ổn định (không chậm, không lỗi)"],["mobile","Hiển thị trên điện thoại và máy tính"],["remind","Nhắc việc qua Telegram (đủ, đúng lúc, không làm phiền)"]];
-const FBTABS=["Tổng quan","Công việc","Nhắc việc","Tổng kết"];
-const FBWANT=["Xuất báo cáo Word/Excel","Thống kê theo quý/năm","Gắn nhãn vụ việc","Tìm kiếm tài liệu","Lịch họp / sự kiện","Bình luận trong từng công việc"];
-const FBT=[["unneeded","Chức năng nào bạn thấy chưa cần hoặc thừa?"],["pain","Điều khiến bạn khó chịu nhất khi dùng?"],["wish","Một việc bạn muốn web làm giúp mà hiện chưa có?"],["other","Góp ý khác (không bắt buộc)"]];
-const FB={rate:{},used:[],want:[],wantOther:"",unneeded:"",pain:"",wish:"",other:"",anon:true,sent:false,sending:false,items:null,loading:false};
-const fbReset=()=>{Object.assign(FB,{rate:{},used:[],want:[],wantOther:"",unneeded:"",pain:"",wish:"",other:"",anon:true,sent:false,sending:false})};
-const fbHdr={"Content-Type":"application/json","X-Requested-With":"app"};
-async function fbLoad(){
-  if(FB.loading)return;FB.loading=true;
-  try{const r=await fetch("/api/feedback",{credentials:"same-origin",headers:fbHdr});if(!r.ok)throw 0;FB.items=(await r.json()).items||[]}catch(e){FB.items=[];toast("Không tải được góp ý")}
-  FB.loading=false;render();
-}
-async function fbSend(){
-  if(FB.sending)return;FB.sending=true;
-  try{
-    const r=await fetch("/api/feedback",{method:"POST",credentials:"same-origin",headers:fbHdr,body:JSON.stringify({rate:FB.rate,used:FB.used,want:FB.want,wantOther:FB.wantOther,unneeded:FB.unneeded,pain:FB.pain,wish:FB.wish,other:FB.other,anon:FB.anon})});
-    if(r.status===400){toast("Vui lòng trả lời ít nhất một câu hỏi");FB.sending=false;return}
-    if(!r.ok)throw 0;
-    fbReset();FB.sent=true;
-  }catch(e){toast("Không gửi được, vui lòng thử lại")}
-  FB.sending=false;render();
-}
-const fbChip=(g,v)=>`<button class="btn sm ${FB[g].includes(v)?"pri":""}" data-act="fbtog" data-g="${g}" data-v="${esc(v)}">${FB[g].includes(v)?"✓ ":""}${esc(v)}</button>`;
-function fbForm(){
-  if(FB.sent)return `<div class="card"><h3>🙏 Cảm ơn bạn đã góp ý!</h3><p class="mut">Ý kiến của bạn đã được gửi tới trưởng ban.</p><button class="btn" data-act="fbagain">Gửi thêm góp ý</button></div>`;
-  const rate=FBQ.map(([k,l])=>`<div style="margin:10px 0"><div>${l}</div><div class="row" style="margin-top:4px">${[1,2,3,4,5].map(n=>`<button class="btn sm ${FB.rate[k]===n?"pri":""}" data-act="fbrate" data-k="${k}" data-v="${n}" style="min-width:40px">${n}</button>`).join("")}</div></div>`).join("");
-  const txt=FBT.map(([k,l])=>`<label class="mut" style="display:block;margin-top:12px">${l}</label><textarea class="big" data-keep data-fbt="${k}" maxlength="2000">${esc(FB[k])}</textarea>`).join("");
-  return `<div class="card" style="margin-bottom:12px"><h3>Góp ý xây dựng BPC Flow</h3><p class="mut" style="margin:0">Mất khoảng 3–5 phút. Mọi câu hỏi đều không bắt buộc, trả lời câu nào cũng được.</p></div>
-  <div class="card" style="margin-bottom:12px"><h3>1. Mức độ hài lòng</h3><div class="mut">Chấm từ 1 (rất kém) đến 5 (rất tốt)</div>${rate}</div>
-  <div class="card" style="margin-bottom:12px"><h3>2. Chức năng</h3><div style="margin-top:6px">Bạn dùng nhiều nhất tab nào?</div><div class="row" style="margin:6px 0 14px">${FBTABS.map(v=>fbChip("used",v)).join("")}</div>
-   <div>Bạn muốn thêm chức năng nào?</div><div class="row" style="margin:6px 0">${FBWANT.map(v=>fbChip("want",v)).join("")}</div>
-   <input data-keep data-fbt="wantOther" maxlength="300" placeholder="Chức năng khác…" value="${esc(FB.wantOther)}" style="width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px"></div>
-  <div class="card" style="margin-bottom:12px"><h3>3. Nhận xét</h3>${txt}</div>
-  <div class="card"><h3>Gửi góp ý</h3><div class="row" style="margin-bottom:10px"><button class="btn ${FB.anon?"pri":""}" data-act="fbanon" data-v="1">🕶 Ẩn danh</button><button class="btn ${FB.anon?"":"pri"}" data-act="fbanon" data-v="0">✍ Ghi tên tôi</button></div>
-   <p class="mut" style="margin:0 0 10px">${FB.anon?"Hệ thống không lưu tên hay tài khoản của bạn cùng góp ý này.":"Trưởng ban sẽ thấy tên của bạn kèm góp ý."}</p><button class="btn pri" data-act="fbsend" ${FB.sending?"disabled":""}>${FB.sending?"Đang gửi…":"Gửi góp ý"}</button></div>`;
-}
-function fbResults(){
-  if(FB.items===null){fbLoad();return `<div class="card empty">Đang tải góp ý…</div>`}
-  const it=FB.items,n=it.length;
-  const avg=k=>{const v=it.map(x=>x.rate&&x.rate[k]).filter(Boolean);return v.length?(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)+" / 5 ("+v.length+" lượt)":"Chưa có"};
-  const cnt=(g,list)=>list.map(v=>[v,it.filter(x=>(x[g]||[]).includes(v)).length]).sort((a,b)=>b[1]-a[1]);
-  const bars=rows=>rows.map(([v,c])=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${esc(v)}</span><b>${c}</b></div>`).join("");
-  const q=(l,t)=>t?`<div style="margin-top:6px"><span class="mut">${l}:</span> ${esc(t)}</div>`:"";
-  return `<div class="alert info">Đã nhận <b>${n}</b> góp ý. Người chọn ẩn danh sẽ hiện là “Ẩn danh”, hệ thống không lưu tên của họ.</div>
-  <div class="grid two" style="margin-bottom:12px"><div class="card"><h3>Điểm trung bình</h3>${FBQ.map(([k,l])=>`<div class="row" style="justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${l.split(":")[0].split("(")[0].trim()}</span><b>${avg(k)}</b></div>`).join("")}</div>
-   <div class="card"><h3>Tab dùng nhiều nhất</h3>${bars(cnt("used",FBTABS))}<h3 style="margin-top:14px">Chức năng muốn thêm</h3>${bars(cnt("want",FBWANT))}</div></div>
-  <div class="card"><h3>Chi tiết từng góp ý</h3>${n?it.map(x=>`<div class="note" style="display:block"><div class="row" style="justify-content:space-between"><b>${x.by?"✍ "+esc(x.by):"🕶 Ẩn danh"}</b><span class="mut" style="font-size:13px">${new Date(x.at).toLocaleString("vi-VN")} <button class="btn sm danger" data-act="fbdel" data-id="${esc(x.id)}" title="Xoá góp ý này">✕</button></span></div>
-   ${q("Khó chịu nhất",x.pain)}${q("Muốn web làm giúp",x.wish)}${q("Chưa cần / thừa",x.unneeded)}${x.wantOther?q("Chức năng khác",x.wantOther):""}${q("Góp ý khác",x.other)}${(x.want||[]).length?`<div style="margin-top:6px"><span class="mut">Muốn thêm:</span> ${x.want.map(esc).join(", ")}</div>`:""}</div>`).join(""):`<div class="mut">Chưa có góp ý nào. Hãy đăng một thông báo chung để mời các thành viên góp ý.</div>`}</div>`;
-}
-const vFeedback=()=>ROLE==="head"?fbResults():fbForm();
 const vNotice=()=>vRemind();
 function vHome0(){
   const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;
@@ -723,12 +672,6 @@ document.addEventListener("click",async e=>{
     case"carry":carryOver();break;
     case"exsave":{const t=find(id);const ta=document.querySelector('[data-exid="'+id+'"]');if(t&&ta){const v=ta.value.trim();const c=clean(t);c.explain=v?{text:v,at:Date.now(),by:ME}:null;await save("tasks",c);toast(v?"Đã lưu giải trình":"Đã xoá giải trình")}break}
     case"annnew":openAnn(null);break;
-    case"fbrate":FB.rate[el.dataset.k]=Number(el.dataset.v);render();break;
-    case"fbtog":{const a=FB[el.dataset.g],v=el.dataset.v,i=a.indexOf(v);if(i>=0)a.splice(i,1);else a.push(v);render();break}
-    case"fbanon":FB.anon=el.dataset.v==="1";render();break;
-    case"fbsend":fbSend();break;
-    case"fbagain":FB.sent=false;render();break;
-    case"fbdel":{if(!confirm("Xoá góp ý này?"))break;try{const r=await fetch("/api/feedback/"+encodeURIComponent(el.dataset.id),{method:"DELETE",credentials:"same-origin",headers:fbHdr});if(!r.ok)throw 0;FB.items=FB.items.filter(x=>x.id!==el.dataset.id)}catch(e){toast("Không xoá được")}render();break}
     case"annedit":openAnn(id);break;
     case"annsave":saveAnn();break;
     case"annall":U.annAll=!U.annAll;render();break;
@@ -754,7 +697,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("input",e=>{
   const el=e.target;
   if(el.id==="q"){U.q=el.value;const p=el.selectionStart;render();const n=$("#q");if(n){n.focus();n.setSelectionRange(p,p)}}
-  else if(el.dataset&&el.dataset.fbt){FB[el.dataset.fbt]=el.value}
   else if(el.dataset&&el.dataset.rf){saveReport(sc(),U.month,{[el.dataset.rf]:el.value});const r=$("#rep");if(r)r.textContent=buildReport(U.month)}
 });
 document.addEventListener("keydown",e=>{
