@@ -175,7 +175,7 @@ const safeUrl=u=>/^(https:\/\/|\/_blob\/)/.test(u||"")?u:"#";
 const fsize=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 
 /* ============ Lưu trữ ============ */
-const S={tasks:[],notes:[],reports:{},inbox:[],members:[],announcements:[]};
+const S={tasks:[],notes:[],reports:{},inbox:[],members:[],announcements:[],comments:[]};
 let DB=null,ASSETS=null,DL=null,USER=null,mode="local",ready=false,ME="local",HEAD=false,ROLE="member",DEPT="";
 const NAMES={};
 const wn=o=>NAMES[o]||(o===ME?"Tôi":"Thành viên");
@@ -339,7 +339,7 @@ function taskCard(t,compact){
    <div><div class="ttl" data-act="edit" data-id="${t.id}">${compact&&t.important?"★ ":""}${esc(t.title)}</div>
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
-     ${na?`<span>📎 ${na}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
+     ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
     ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
    <div class="side"><select class="st" data-act="setst" data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     ${nb}</div></div>`;
@@ -508,6 +508,25 @@ function memberComments(m){
 /* ============ Hộp thoại công việc ============ */
 let D=null;
 const isLocked=t=>!HEAD&&mode==="db"&&!!t&&!!t.assignedBy&&!t._new;
+/* ---------- bình luận công việc ---------- */
+const cmOf=tid=>S.comments.filter(c=>c.task===tid).sort((a,b)=>a.at-b.at);
+const canCm=t=>mode==="db"&&(ROLE==="head"||(ROLE==="deputy"&&(t.owner===ME||t.category===DEPT)));
+function drawCm(){
+  const el=$("#cmlist");if(!el||!D)return;
+  const l=cmOf(D.id);
+  el.innerHTML=l.length?l.map(c=>`<div class="note" style="display:block;margin-top:6px"><div class="row" style="justify-content:space-between"><b>${esc(c.byName||wn(c.by))} <span class="mut" style="font-weight:400;font-size:13px">${c.role==="head"?"· Trưởng ban":"· Phó phòng"}</span></b><span class="mut" style="font-size:13px">${new Date(c.at).toLocaleString("vi-VN")}${(c.by===ME||ROLE==="head")?` <button class="btn sm danger" data-act="cmdel" data-id="${esc(c.id)}" type="button" title="Xoá bình luận">✕</button>`:""}</span></div><div style="white-space:pre-wrap;margin-top:4px">${esc(c.text)}</div></div>`).join(""):`<div class="mut" style="font-size:14px;margin-top:4px">Chưa có bình luận.</div>`;
+}
+async function addCm(){
+  const el=$("#cm_new");if(!el||!D)return;const text=el.value.trim();if(!text)return;
+  const c={id:uid("c"),task:D.id,owner:D.owner,by:ME,byName:wn(ME),role:ROLE,category:D.category||"",text:text.slice(0,2000),at:Date.now()};
+  try{await DB.doc("members/"+c.owner+"/comments/"+c.id).set(clean(c));S.comments.push(c);el.value="";drawCm();render()}
+  catch(e){toast("Không gửi được bình luận")}
+}
+async function delCm(id){
+  const c=S.comments.find(x=>x.id===id);if(!c||!confirm("Xoá bình luận này?"))return;
+  try{await DB.doc("members/"+c.owner+"/comments/"+c.id).delete();S.comments=S.comments.filter(x=>x.id!==id);drawCm();render()}
+  catch(e){toast("Không xoá được bình luận")}
+}
 function openTask(id,presetOwner){
   const t=id?S.tasks.find(x=>x.id===id):null;
   D=t?clean(t):{id:uid("t"),owner:presetOwner||myOwner(),title:"",month:U.month,category:"",assignee:(NAMES[presetOwner||myOwner()]||""),priority:"med",important:false,status:"todo",progress:0,due:"",remindDays:3,note:"",checklist:[],attachments:[],createdAt:Date.now()};
@@ -534,9 +553,10 @@ function openTask(id,presetOwner){
      <div class="row" style="margin-top:6px"><input id="l_name" placeholder="Tên tài liệu" style="flex:1;min-width:120px"><input id="l_url" placeholder="https://… (liên kết Drive/SharePoint…)" style="flex:2;min-width:180px"><button class="btn sm" data-act="linkadd" type="button">+ Thêm liên kết</button></div>
      <div id="upmsg" class="mut" style="font-size:14px"></div></div>
   </div>
+  ${t&&mode==="db"?`<div class="w" style="margin-top:14px"><div style="font-size:14px;color:var(--mut)">💬 Bình luận của trưởng ban / phó phòng</div><div id="cmlist"></div>${canCm(t)?`<div class="row" style="margin-top:6px"><textarea id="cm_new" rows="2" placeholder="Viết bình luận…" style="flex:1;min-width:180px"></textarea><button class="btn pri" data-act="cmadd" type="button">Gửi</button></div>`:""}</div>`:""}
   <div class="row" style="margin-top:16px;justify-content:space-between"><div>${t&&!isLocked(t)?`<button class="btn danger" data-act="taskdel" type="button">Xoá công việc</button>`:""}</div>
    <div class="row"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="tasksave" type="button">Lưu</button></div></div>`;
-  drawChk();drawAtts();
+  drawChk();drawAtts();drawCm();
   if(isLocked(D)){["f_title","f_cat","f_due","f_pri","f_month","f_imp"].forEach(i=>{const e=$("#"+i);if(e)e.disabled=true});
     $("#modal h2").insertAdjacentHTML("afterend",'<div class="alert info" style="margin-bottom:10px">📌 Việc do trưởng ban giao: tên, nhóm việc, hạn, mức ưu tiên, tháng và đánh dấu quan trọng do trưởng ban quyết định. Bạn cập nhật trạng thái, tiến độ, ghi chú, checklist và tài liệu.</div>')}
   const ff=$("#f_file");if(ff)ff.onchange=uploadFiles;
@@ -672,6 +692,8 @@ document.addEventListener("click",async e=>{
     case"carry":carryOver();break;
     case"exsave":{const t=find(id);const ta=document.querySelector('[data-exid="'+id+'"]');if(t&&ta){const v=ta.value.trim();const c=clean(t);c.explain=v?{text:v,at:Date.now(),by:ME}:null;await save("tasks",c);toast(v?"Đã lưu giải trình":"Đã xoá giải trình")}break}
     case"annnew":openAnn(null);break;
+    case"cmadd":addCm();break;
+    case"cmdel":delCm(id);break;
     case"annedit":openAnn(id);break;
     case"annsave":saveAnn();break;
     case"annall":U.annAll=!U.annAll;render();break;
@@ -721,7 +743,7 @@ render();
       ASSETS=as;DL=dl;USER=us;
       if(db&&us){
         DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());ROLE=us.role?await us.role():(HEAD?"head":"member");ISHEAD=HEAD;DEPT=us.dept?await us.dept():"";U.who=HEAD?"all":"me";
-        let first=0;const NEED=3;
+        let first=0;const NEED=4;
         const fail=e=>{if(!ready){clearTimeout(timer);startLocal("Không đọc được kho dữ liệu chung – đang lưu trên trình duyệt này")}};
         const subs={};
         const subOwner=o=>{
@@ -731,6 +753,7 @@ render();
             if(!ready&&first>=NEED){ready=true;clearTimeout(timer);setSync(roleName()+" · dữ liệu tự động đồng bộ");render();remindToast();resolveNames()}else if(ready)render()},fail)};
           mk("members/"+o+"/tasks",a=>{S.tasks=S.tasks.filter(t=>t.owner!==o).concat(a.map(x=>normT(Object.assign({},x.d,{owner:o}))))});
           mk("members/"+o+"/notes",a=>{S.notes=S.notes.filter(t=>t.owner!==o).concat(a.map(x=>Object.assign({},x.d,{owner:o})))});
+          mk("members/"+o+"/comments",a=>{S.comments=S.comments.filter(c=>c.owner!==o).concat(a.map(x=>Object.assign({},x.d,{id:x.id,owner:o})))});
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
         };
         subOwner(ME);

@@ -60,3 +60,7 @@ Mỗi sáng (mặc định 8h giờ Việt Nam, biến `REMIND_HOUR`), hệ th�
 
 ## Quyền với ghi chú và báo cáo
 Ghi chú và báo cáo (nhận xét tháng) chỉ chính chủ được tạo/sửa/xoá. Trưởng ban và phó phòng xem được của mọi thành viên nhưng không sửa (máy chủ trả 403 khi ghi). Công việc: trưởng ban giao/sửa toàn bộ; phó phòng theo mảng được phụ trách.
+
+## Bình luận công việc
+
+Trưởng ban và phó phòng (với việc thuộc mảng của mình) viết bình luận trong cửa sổ chi tiết từng công việc. Chủ công việc chỉ xem được. Bình luận lưu tại `members/{chủ việc}/comments/{id}`; chỉ tác giả được xoá bình luận của mình, trưởng ban xoá được mọi bình luận. Tên người bình luận do máy chủ ghi, không giả được.

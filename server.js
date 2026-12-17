@@ -66,6 +66,7 @@ async function canAccess(u, p, write) {
   if (s[0] === 'announcements') return s.length <= 2 && (!write || u.manager);   // thông báo chung: ai cũng đọc, trưởng ban và phó phòng ghi
   if (s[0] !== 'members') return false;
   if (s.length === 1) return u.manager;         // danh sách thành viên: trưởng ban, phó phòng
+  if (s[2] === 'comments') return write ? !!(u.head || u.deputy) : (u.id === s[1] || u.head || !!u.deputy);   // bình luận: chủ việc chỉ đọc; trưởng ban, phó phòng đọc và viết
   if (u.id === s[1]) return true;               // dữ liệu của chính mình: đọc và ghi
   // dữ liệu của người khác: ghi chú và báo cáo chỉ xem (trưởng ban, phó phòng đều không sửa); công việc: trưởng ban toàn bộ, phó phòng theo mảng
   if (s[2] === 'notes' || s[2] === 'reports') return !write && (u.head || u.deputy);
@@ -82,6 +83,21 @@ async function fieldOk(u, p, write, body) {        // true nếu được thao t
   const cur = await store.getDoc(p);
   if (cur && cur.category !== u.field) return false;
   if (write && body !== undefined && (!body || body.category !== u.field)) return false;
+  return true;
+}
+/* bình luận công việc: chỉ tác giả sửa/xoá (trưởng ban được xoá mọi bình luận); phó phòng chỉ đọc/viết bình luận của việc thuộc mảng mình */
+const isOthersCm = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'comments';
+async function commentOk(u, p, write, body) {
+  const s = p.split('/');
+  if (s[0] !== 'members' || s[2] !== 'comments' || s.length < 4) return true;
+  const cur = await store.getDoc(p);
+  if (!write) return !isOthersCm(u, p) || !cur || cur.category === u.field;
+  if (cur && cur.by !== u.id && !(u.head && body === undefined)) return false;
+  if (body !== undefined) {
+    if (!body || body.by !== u.id || typeof body.task !== 'string' || typeof body.text !== 'string' || !body.text.trim() || body.text.length > 2000) return false;
+    if (isOthersCm(u, p) && body.category !== u.field) return false;
+    body.byName = u.name;
+  }
   return true;
 }
 /* ---------- gửi thông báo sang Telegram ---------- */
@@ -239,13 +255,13 @@ api.get('/col', async (req, res) => {
     const us = new Map((await store.listUsers()).map(x => [x.id, x]));
     docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && !isHeadUser(t) && t.approved); });
   }
-  if (isOthersTask(req.user, p)) docs = docs.filter(d => d.data && d.data.category === req.user.field);   // chỉ việc thuộc mảng của mình
+  if (isOthersTask(req.user, p) || isOthersCm(req.user, p)) docs = docs.filter(d => d.data && d.data.category === req.user.field);   // chỉ việc thuộc mảng của mình
   res.json({ docs });
 });
-api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, false))) return res.status(403).json({ error: 'forbidden' }); const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
+api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, false)) || !(await commentOk(req.user, p, false))) return res.status(403).json({ error: 'forbidden' }); const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
 api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = await pathOk(req, res, false); if (!p) return;
-  if (!(await fieldOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
+  if (!(await fieldOk(req.user, p, true, req.body)) || !(await commentOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
@@ -259,7 +275,7 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
     }).catch(e => console.error('Gửi Telegram lỗi:', e.message));
   }
 });
-api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
+api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true)) || !(await commentOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
 
 api.post('/reminders/run', async (req, res) => {
   if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
