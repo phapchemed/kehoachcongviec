@@ -275,7 +275,16 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
   if (isAnn) { req.body.tg = false; if (wantTg) req.body.tgResult = { status: 'sending', at: Date.now() }; }
+  const cmP = p.split('/'), isCm = cmP[0] === 'members' && cmP[2] === 'comments' && cmP.length === 4, cmNew = isCm && !(await store.getDoc(p));
   await store.setDoc(p, req.body); broadcast(p); res.json({ ok: true });
+  if (cmNew && BOT_TOKEN && cmP[1] !== req.user.id) {          // bình luận mới: báo cho chủ công việc qua Telegram
+    const origin = APP_URL || `${req.protocol}://${req.get('host')}`;
+    (async () => {
+      const task = await store.getDoc('members/' + cmP[1] + '/tasks/' + req.body.task);
+      const who = (req.user.head ? 'Trưởng ban ' : 'Phó phòng ') + req.user.name, t = String(req.body.text).slice(0, 400);
+      await tgSend(cmP[1], `💬 <b>${h(who)}</b> bình luận công việc${task && task.title ? ' <b>' + h(task.title) + '</b>' : ''}:\n\n${h(t)}\n\n<a href="${h(origin)}">Mở BPC Flow</a>`);
+    })().catch(e => console.error('Gửi Telegram bình luận lỗi:', e.message));
+  }
   if (wantTg) {
     const origin = APP_URL || `${req.protocol}://${req.get('host')}`, ann = req.body;
     pushTelegram(req.user.id, ann, origin).then(async result => {
