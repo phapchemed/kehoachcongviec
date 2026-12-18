@@ -316,6 +316,32 @@ api.get('/backup', async (req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="bpcflow-backup-${vnDate()}.json"`);
   res.send(JSON.stringify(out));
 });
+/* khôi phục từ tệp sao lưu (chỉ trưởng ban): GHI ĐÈ các mục trùng, KHÔNG xoá mục nào đang có */
+api.post('/restore', express.json({ limit: '300mb' }), async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  const b = req.body;
+  if (!b || b.app !== 'BPC Flow' || b.version !== 1 || !Array.isArray(b.users) || !Array.isArray(b.docs) || !Array.isArray(b.assets)) return res.status(400).json({ error: 'Tệp không phải bản sao lưu của BPC Flow' });
+  const r = { users: 0, docs: 0, assets: 0, skipped: 0 }, parents = new Set();
+  for (const u of b.users) {
+    if (!u || !/^\d{1,20}$/.test(String(u.id)) || typeof u.name !== 'string') { r.skipped++; continue; }
+    const id = String(u.id);
+    await store.upsertUser({ id, name: u.name.slice(0, 200), username: typeof u.username === 'string' ? u.username.slice(0, 100) : null, photo: typeof u.photo === 'string' ? u.photo.slice(0, 500) : null, created_at: Number(u.created_at) || Date.now() }, true);
+    const role = u.role === 'deputy' ? 'deputy' : 'member', cur = await store.getUser(id);
+    if (!isHeadUser(cur)) await store.setUser(id, { role, approved: !!u.approved, dept: FIELD_BY_ID[u.dept] ? u.dept : null });
+    r.users++;
+  }
+  for (const d of b.docs) {
+    if (!d || typeof d.path !== 'string' || !PATH_RE.test(d.path) || !/^(members|announcements)(\/|$)/.test(d.path) || !d.data || typeof d.data !== 'object' || Array.isArray(d.data)) { r.skipped++; continue; }
+    await store.setDoc(d.path, d.data); parents.add(d.path); r.docs++;
+  }
+  for (const a of b.assets) {
+    if (!a || !/^[A-Za-z0-9_-]{1,64}$/.test(String(a.id)) || typeof a.base64 !== 'string') { r.skipped++; continue; }
+    const buf = Buffer.from(a.base64, 'base64');
+    await store.putAsset({ id: String(a.id), owner: String(a.owner || ''), name: String(a.name || 'tep').slice(0, 200), type: String(a.type || 'application/octet-stream').slice(0, 100), size: buf.length, buf }); r.assets++;
+  }
+  parents.forEach(p => broadcast(p));
+  res.json(r);
+});
 api.get('/profiles', async (req, res) => {
   const out = {}; for (const id of String(req.query.ids || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 200)) { const u = await store.getUser(id); if (u && (u.approved || isHeadUser(u))) out[id] = { name: u.name }; }
   res.json(out);

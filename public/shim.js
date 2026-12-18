@@ -91,6 +91,24 @@
           bk.textContent = 'Đang tạo bản sao lưu…'; bk.disabled = true;
           api('/api/backup?files=1').then(function (r) { return r.blob(); }).then(function (b) { return DL.save({ filename: 'bpcflow-backup-' + new Date().toISOString().slice(0, 10) + '.json', data: b }); }).catch(function () { alert('Không tạo được bản sao lưu'); }).then(function () { bk.disabled = false; bkLabel(); });
         };
+        var rs = mk('♻️ Khôi phục từ tệp'); box.insertBefore(rs, out);
+        rs.onclick = function () {
+          var fi = document.createElement('input'); fi.type = 'file'; fi.accept = '.json,application/json';
+          fi.onchange = function () {
+            var f = fi.files[0]; if (!f) return;
+            f.text().then(function (txt) {
+              var d; try { d = JSON.parse(txt); } catch (e) { d = null; }
+              if (!d || d.app !== 'BPC Flow' || !Array.isArray(d.docs)) { alert('Tệp này không phải bản sao lưu của BPC Flow.'); return; }
+              var nt = d.docs.filter(function (x) { return /\/tasks\/[^/]+$/.test(x.path); }).length;
+              var nf = (d.assets || []).filter(function (a) { return a.base64; }).length;
+              var msg = 'Khôi phục từ bản sao lưu ngày ' + new Date(d.exportedAt).toLocaleString('vi-VN') + '?\n\n' + (d.users || []).length + ' tài khoản, ' + nt + ' công việc, ' + d.docs.length + ' mục dữ liệu, ' + nf + ' tệp đính kèm.\n\nCác mục trùng sẽ bị GHI ĐÈ bằng bản trong tệp (mục chỉ có hiện tại, không có trong tệp, được giữ nguyên). Nên bấm “Sao lưu dữ liệu” trước khi khôi phục.';
+              if (!confirm(msg)) return;
+              rs.textContent = 'Đang khôi phục…'; rs.disabled = true;
+              api('/api/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: txt }).then(function (r) { return r.json(); }).then(function (j) { alert('Đã khôi phục: ' + j.users + ' tài khoản, ' + j.docs + ' mục dữ liệu, ' + j.assets + ' tệp' + (j.skipped ? ' (bỏ qua ' + j.skipped + ' mục lỗi)' : '') + '.\nTrang sẽ tải lại.'); location.reload(); }).catch(function (e) { alert('Khôi phục lỗi: ' + String(e.message || e).replace(/[{}"]|error:/g, '')); rs.textContent = '♻️ Khôi phục từ tệp'; rs.disabled = false; });
+            });
+          };
+          fi.click();
+        };
         var upd = function () { api('/api/users').then(function (r) { return r.json(); }).then(function (u) { var n = u.filter(function (x) { return !x.approved; }).length; adm.textContent = '👥 Thành viên'; adm.style.fontWeight = n ? '700' : ''; }).catch(function () {}); };
         upd(); setInterval(upd, 30000); window.__admUpd = upd;
       }

@@ -72,3 +72,7 @@ Khi trưởng ban hoặc phó phòng gửi bình luận mới, bot Telegram nh�
 ## Sao lưu dữ liệu
 
 Trưởng ban bấm **💾 Sao lưu dữ liệu** (cuối thanh menu) để tải về một tệp JSON `bpcflow-backup-YYYY-MM-DD.json` gồm tài khoản, công việc, ghi chú, báo cáo, bình luận, thông báo chung và cả tệp đính kèm (mã hoá base64). Nút đổi sang chữ đậm kèm số ngày khi đã quá 30 ngày chưa sao lưu. API: `GET /api/backup?files=1` (bỏ `files=1` để không kèm tệp), `GET /api/backup/status`; chỉ trưởng ban dùng được. Nên lưu tệp ở nơi an toàn vì có dữ liệu cá nhân. Nếu chưa gắn Postgres hoặc Volume trên Railway thì dữ liệu mất khi deploy lại, nên sao lưu trước mỗi lần deploy.
+
+### Khôi phục từ tệp sao lưu
+
+Trưởng ban bấm **♻️ Khôi phục từ tệp**, chọn tệp `bpcflow-backup-….json`, xem tóm tắt rồi xác nhận. Hệ thống ghi tài khoản (vai trò, mảng, trạng thái duyệt), công việc, ghi chú, báo cáo, bình luận, thông báo và tệp đính kèm về như trong tệp. Mục trùng bị ghi đè; mục chỉ có ở hiện tại được giữ nguyên (không xoá gì). Tài khoản trưởng ban vẫn do `HEAD_IDS` quyết định. Mục có đường dẫn lạ hoặc sai định dạng bị bỏ qua và báo số lượng. API: `POST /api/restore` (chỉ trưởng ban, giới hạn 300 MB).
