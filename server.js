@@ -29,6 +29,10 @@ function setSession(res, uid) {
 const clearSession = res => res.setHeader('Set-Cookie', `sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`);
 function cookieOf(req, name) { const m = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '=')); return m ? m.slice(name.length + 1) : ''; }
 // Trưởng ban chỉ do biến HEAD_IDS quyết định (không đọc role đã lưu), để đổi HEAD_IDS là hết quyền ngay
+/* DEPUTY_IDS: phó phòng khai báo bằng biến môi trường, dạng  ID:mảng,@username:mảng  (mảng: dn = Doanh nghiệp, yt = Y tế, tc = Tranh chấp/khiếu nại/lao động) */
+const DEPUTY_MAP = {};
+for (const part of (process.env.DEPUTY_IDS || '').split(',')) { const m = part.trim().match(/^@?([^:\s]+)\s*:\s*(dn|yt|tc)$/i); if (m) DEPUTY_MAP[m[1].toLowerCase()] = m[2].toLowerCase(); }
+const envDeputyField = u => !!u && (DEPUTY_MAP[u.id] || (u.username && DEPUTY_MAP[u.username.toLowerCase()]) || null);
 const isHeadUser = u => !!u && (HEADS.includes(u.id) || (u.username && HEADS.includes(u.username.toLowerCase())));
 async function loadUser(req) {
   const c = cookieOf(req, 'sid'); const i = c.lastIndexOf('.'); if (i < 0) return null;
@@ -50,12 +54,17 @@ function verifyTelegram(q) {
   const h = crypto.createHmac('sha256', key).update(data).digest('hex');
   return safeEq(h, String(q.hash)) && Date.now() / 1000 - Number(q.auth_date) < 86400;
 }
+async function applyEnvDeputy(u) {
+  const f = envDeputyField(u); if (!f || isHeadUser(u)) return;
+  if (u.role !== 'deputy' || u.dept !== f || !u.approved) await store.setUser(u.id, { role: 'deputy', dept: f, approved: true });
+}
 async function loginAs(res, tg) {
   const id = String(tg.id); if (!/^\d+$/.test(id)) return res.status(400).send('ID không hợp lệ');
   const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username || ('Thành viên ' + id);
   const u = await store.upsertUser({ id, name, username: tg.username || null, photo: tg.photo_url || null }, !REQUIRE_APPROVAL);
   if (isHeadUser(u) && (u.role !== 'head' || !u.approved)) await store.setUser(id, { role: 'head', approved: true });
   else if (!isHeadUser(u) && u.role === 'head') await store.setUser(id, { role: 'member' });   // hết là trưởng ban
+  await applyEnvDeputy(u);
   setSession(res, id); res.redirect('/');
 }
 
@@ -356,6 +365,7 @@ api.post('/users/:id', express.json(), async (req, res) => {
   if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
   const u = await store.getUser(req.params.id); if (!u) return res.status(404).json({ error: 'not found' });
   if (isHeadUser(u)) return res.status(400).json({ error: 'Không thể thay đổi tài khoản trưởng ban' });
+  if (envDeputyField(u) && req.body && (req.body.action === 'setrole' || req.body.action === 'setfield' || req.body.action === 'revoke')) return res.status(400).json({ error: 'Phó phòng này do biến DEPUTY_IDS quy định; đổi trong Railway' });
   const a = req.body && req.body.action;
   if (a === 'approve') await store.setUser(u.id, { approved: true });
   else if (a === 'revoke') await store.setUser(u.id, { approved: false });
@@ -391,7 +401,7 @@ app.get('/_blob/:id', async (req, res) => {
 });
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server' }); });
-store.init().then(async () => { try { for (const u of await store.listUsers()) if (u.role === 'head' && !isHeadUser(u)) await store.setUser(u.id, { role: 'member' }); } catch (e) { console.error('Hạ quyền trưởng ban cũ lỗi:', e.message); } }).then(() => app.listen(PORT, () => {
+store.init().then(async () => { try { for (const u of await store.listUsers()) { if (u.role === 'head' && !isHeadUser(u)) await store.setUser(u.id, { role: 'member' }); await applyEnvDeputy(u); } } catch (e) { console.error('Hạ quyền trưởng ban cũ lỗi:', e.message); } }).then(() => app.listen(PORT, () => {
   console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : '') + ' · Lưu trữ: ' + (process.env.DATABASE_URL ? 'PostgreSQL (bền vững)' : 'tệp JSON (MẤT khi deploy lại nếu không gắn Volume)'));
   setInterval(() => remindTick().catch(e => console.error('remindTick', e.message)), 5 * 60 * 1000);
   setTimeout(() => remindTick().catch(e => console.error('remindTick', e.message)), Number(process.env.REMIND_FIRST_TICK_MS || 30000));

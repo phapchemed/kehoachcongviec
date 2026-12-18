@@ -76,3 +76,7 @@ Trưởng ban bấm **💾 Sao lưu dữ liệu** (cuối thanh menu) để tả
 ### Khôi phục từ tệp sao lưu
 
 Trưởng ban bấm **♻️ Khôi phục từ tệp**, chọn tệp `bpcflow-backup-….json`, xem tóm tắt rồi xác nhận. Hệ thống ghi tài khoản (vai trò, mảng, trạng thái duyệt), công việc, ghi chú, báo cáo, bình luận, thông báo và tệp đính kèm về như trong tệp. Mục trùng bị ghi đè; mục chỉ có ở hiện tại được giữ nguyên (không xoá gì). Tài khoản trưởng ban vẫn do `HEAD_IDS` quyết định. Mục có đường dẫn lạ hoặc sai định dạng bị bỏ qua và báo số lượng. API: `POST /api/restore` (chỉ trưởng ban, giới hạn 300 MB).
+
+## Khai báo phó phòng bằng biến môi trường
+
+Biến `DEPUTY_IDS` (Railway → Variables): danh sách `ID:mảng` hoặc `@username:mảng`, cách nhau dấu phẩy. Mảng: `dn` = Doanh nghiệp, `yt` = Y tế, `tc` = Tranh chấp/khiếu nại/lao động. Ví dụ: `123456789:dn,987654321:yt`. Khi người đó đăng nhập (hoặc khi máy chủ khởi động nếu họ đã có tài khoản), hệ thống tự đặt vai trò Phó phòng, đúng mảng và đã duyệt. Trưởng ban không đổi được vai trò hay mảng của họ trong danh sách thành viên; muốn đổi thì sửa biến. Xoá một người khỏi biến không tự hạ quyền: trưởng ban đổi vai trò của họ trong danh sách thành viên.
