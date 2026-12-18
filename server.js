@@ -392,7 +392,7 @@ app.get('/_blob/:id', async (req, res) => {
 
 app.use((err, req, res, next) => { console.error(err); res.status(500).json({ error: 'server' }); });
 store.init().then(async () => { try { for (const u of await store.listUsers()) if (u.role === 'head' && !isHeadUser(u)) await store.setUser(u.id, { role: 'member' }); } catch (e) { console.error('Hạ quyền trưởng ban cũ lỗi:', e.message); } }).then(() => app.listen(PORT, () => {
-  console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : ''));
+  console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : '') + ' · Lưu trữ: ' + (process.env.DATABASE_URL ? 'PostgreSQL (bền vững)' : 'tệp JSON (MẤT khi deploy lại nếu không gắn Volume)'));
   setInterval(() => remindTick().catch(e => console.error('remindTick', e.message)), 5 * 60 * 1000);
   setTimeout(() => remindTick().catch(e => console.error('remindTick', e.message)), Number(process.env.REMIND_FIRST_TICK_MS || 30000));
 }));
