@@ -84,6 +84,13 @@
           delete rm.dataset.sure; rm.textContent = 'Đang gửi…';
           api('/api/reminders/run', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) { rm.textContent = j.dev ? 'Chế độ thử: không gửi' : 'Đã gửi ' + j.sent + ' tin' + (j.failed ? ' (' + j.failed + ' lỗi)' : ''); }).catch(function () { rm.textContent = 'Gửi lỗi'; }).then(function () { setTimeout(function () { rm.textContent = '📨 Gửi nhắc việc ngay'; }, 6000); });
         };
+        var bk = mk('💾 Sao lưu dữ liệu'); box.insertBefore(bk, out);
+        var bkLabel = function () { api('/api/backup/status').then(function (r) { return r.json(); }).then(function (j) { var d = j.at ? Math.floor((Date.now() - j.at) / 864e5) : null; bk.textContent = '💾 Sao lưu dữ liệu'; bk.title = j.at ? 'Lần sao lưu gần nhất: ' + new Date(j.at).toLocaleDateString('vi-VN') + ' (' + d + ' ngày trước)' : 'Chưa sao lưu lần nào'; bk.style.fontWeight = (d === null || d >= 30) ? '700' : ''; if (d === null || d >= 30) bk.textContent = '💾 Sao lưu dữ liệu (' + (d === null ? 'chưa từng sao lưu' : d + ' ngày chưa sao lưu') + ')'; }).catch(function () {}); };
+        bkLabel();
+        bk.onclick = function () {
+          bk.textContent = 'Đang tạo bản sao lưu…'; bk.disabled = true;
+          api('/api/backup?files=1').then(function (r) { return r.blob(); }).then(function (b) { return DL.save({ filename: 'bpcflow-backup-' + new Date().toISOString().slice(0, 10) + '.json', data: b }); }).catch(function () { alert('Không tạo được bản sao lưu'); }).then(function () { bk.disabled = false; bkLabel(); });
+        };
         var upd = function () { api('/api/users').then(function (r) { return r.json(); }).then(function (u) { var n = u.filter(function (x) { return !x.approved; }).length; adm.textContent = '👥 Thành viên'; adm.style.fontWeight = n ? '700' : ''; }).catch(function () {}); };
         upd(); setInterval(upd, 30000); window.__admUpd = upd;
       }

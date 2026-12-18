@@ -300,6 +300,22 @@ api.post('/reminders/run', async (req, res) => {
   if (!BOT_TOKEN) return res.json({ dev: true, users: 0, sent: 0, failed: 0 });
   res.json(await runReminders(appOrigin() || `${req.protocol}://${req.get('host')}`));
 });
+/* sao lưu toàn bộ dữ liệu (chỉ trưởng ban): tài khoản, công việc, ghi chú, báo cáo, bình luận, thông báo, tệp đính kèm */
+api.get('/backup/status', async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  const m = await store.getDoc('meta/backup'); res.json({ at: m ? m.at : null });
+});
+api.get('/backup', async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  const withFiles = req.query.files === '1', now = Date.now();
+  const out = { app: 'BPC Flow', version: 1, exportedAt: new Date(now).toISOString(), users: await store.listUsers(), docs: (await store.listAllDocs()).filter(d => !d.path.startsWith('meta/')) };
+  const assets = await store.listAssets();
+  out.assets = assets.map(a => { const m = { id: a.id, owner: a.owner, name: a.name, type: a.type, size: a.size }; if (withFiles) m.base64 = Buffer.from(a.buf).toString('base64'); return m; });
+  await store.setDoc('meta/backup', { at: now, by: req.user.id });
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="bpcflow-backup-${vnDate()}.json"`);
+  res.send(JSON.stringify(out));
+});
 api.get('/profiles', async (req, res) => {
   const out = {}; for (const id of String(req.query.ids || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 200)) { const u = await store.getUser(id); if (u && (u.approved || isHeadUser(u))) out[id] = { name: u.name }; }
   res.json(out);

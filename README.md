@@ -68,3 +68,7 @@ Trưởng ban và phó phòng (với việc thuộc mảng của mình) viết b
 Công việc của thành viên: trưởng ban và phó phòng **chỉ xem và bình luận**. Chỉ được tạo mới (giao việc) và sửa/xoá việc do chính mình giao (`assignedBy`); máy chủ từ chối mọi thao tác ghi khác lên việc của người khác.
 
 Khi trưởng ban hoặc phó phòng gửi bình luận mới, bot Telegram nhắn cho chủ công việc (tên người bình luận, tên công việc, nội dung, liên kết mở ứng dụng). Cần thành viên đã bấm Start với bot.
+
+## Sao lưu dữ liệu
+
+Trưởng ban bấm **💾 Sao lưu dữ liệu** (cuối thanh menu) để tải về một tệp JSON `bpcflow-backup-YYYY-MM-DD.json` gồm tài khoản, công việc, ghi chú, báo cáo, bình luận, thông báo chung và cả tệp đính kèm (mã hoá base64). Nút đổi sang chữ đậm kèm số ngày khi đã quá 30 ngày chưa sao lưu. API: `GET /api/backup?files=1` (bỏ `files=1` để không kèm tệp), `GET /api/backup/status`; chỉ trưởng ban dùng được. Nên lưu tệp ở nơi an toàn vì có dữ liệu cá nhân. Nếu chưa gắn Postgres hoặc Volume trên Railway thì dữ liệu mất khi deploy lại, nên sao lưu trước mỗi lần deploy.
