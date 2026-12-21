@@ -78,11 +78,12 @@ async function loginAs(res, tg) {
 const PATH_RE = /^[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+){0,5}$/;
 async function canAccess(u, p, write) {
   const s = p.split('/');
-  if (s[0] === 'announcements') return s.length <= 2 && (!write || u.manager);   // thông báo chung: ai cũng đọc, trưởng ban và phó phòng ghi
+  if (s[0] === 'announcements') return s.length <= 2 && (!write || u.manager || u.admin);   // bảng tin (thông báo, biên bản họp): ai cũng đọc; trưởng ban, phó phòng, quản trị (thư ký) ghi
   if (s[0] !== 'members') return false;
   if (s.length === 1) return u.manager;         // danh sách thành viên: trưởng ban, phó phòng
   if (s[2] === 'comments') return write ? !!(u.head || u.deputy) : (u.id === s[1] || u.head || !!u.deputy);   // bình luận: chủ việc chỉ đọc; trưởng ban, phó phòng đọc và viết
   if (u.id === s[1]) return true;               // dữ liệu của chính mình: đọc và ghi
+  if (u.admin) return !!write && s[2] === 'tasks' && s.length === 4;   // quản trị (thư ký): chỉ ghi việc giao thay, không đọc dữ liệu người khác
   // dữ liệu của người khác: ghi chú và báo cáo chỉ xem (trưởng ban, phó phòng đều không sửa); công việc: trưởng ban toàn bộ, phó phòng theo mảng
   if (s[2] === 'notes' || s[2] === 'reports') return !write && (u.head || u.deputy);
   if (u.head) return true;
@@ -93,7 +94,7 @@ const FIELDS = [{ id: 'dn', name: 'Doanh nghiệp' }, { id: 'yt', name: 'Y tế'
 const FIELD_BY_ID = Object.fromEntries(FIELDS.map(f => [f.id, f.name]));
 const isOthersTask = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'tasks';
 async function fieldOk(u, p, write, body) {        // true nếu được thao tác trên tài liệu công việc của người khác
-  if (!isOthersTask(u, p)) return true;
+  if (u.admin || !isOthersTask(u, p)) return true;   // quản trị: assignOk kiểm tra riêng
   if (p.split('/').length < 4) return true;         // truy cập cả bộ sưu tập: lọc từng mục khi trả về
   const cur = await store.getDoc(p);
   if (cur && cur.category !== u.field) return false;
@@ -105,6 +106,13 @@ async function assignOk(u, p, write, body) {
   const s = p.split('/');
   if (!write || s[0] !== 'members' || s[2] !== 'tasks' || s[1] === u.id || s.length !== 4) return true;
   const cur = await store.getDoc(p);
+  if (u.admin) {                                    // thư ký kiêm quản trị: giao việc thay trưởng ban / phó phòng; chỉ sửa, xoá việc do chính mình tạo
+    if (cur && cur.createdBy !== u.id) return false;
+    if (body === undefined) return true;
+    if (!body || body.createdBy !== u.id || typeof body.assignedBy !== 'string') return false;
+    const g = await store.getUser(body.assignedBy);
+    return !!g && (isHeadUser(g) || (g.role === 'deputy' && !!FIELD_BY_ID[g.dept] && g.approved && FIELD_BY_ID[g.dept] === body.category));
+  }
   if (cur && cur.assignedBy !== u.id) return false;
   if (body !== undefined && (!body || body.assignedBy !== u.id)) return false;
   return true;
@@ -297,8 +305,16 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
   if (isAnn) { req.body.tg = false; if (wantTg) req.body.tgResult = { status: 'sending', at: Date.now() }; }
+  const tkP = p.split('/'), tkNew = tkP[0] === 'members' && tkP[2] === 'tasks' && tkP.length === 4 && tkP[1] !== req.user.id && !!req.body.assignedBy && !(await store.getDoc(p));
   const cmP = p.split('/'), isCm = cmP[0] === 'members' && cmP[2] === 'comments' && cmP.length === 4, cmNew = isCm && !(await store.getDoc(p));
   await store.setDoc(p, req.body); broadcast(p); res.json({ ok: true });
+  if (tkNew && BOT_TOKEN) {                                      // việc mới được giao: báo cho người nhận qua Telegram
+    const origin = APP_URL || `${req.protocol}://${req.get('host')}`, b = req.body;
+    (async () => {
+      const g = await store.getUser(b.assignedBy), due = /^\d{4}-\d\d-\d\d$/.test(b.due || '') ? b.due.split('-').reverse().join('/') : '';
+      await tgSend(tkP[1], `📌 <b>Bạn được giao việc mới</b>\n<b>${h(String(b.title || '').slice(0, 200))}</b>${due ? '\nHạn: ' + due : ''}\nNgười giao: ${h(g ? g.name : '')}${b.fromMinutesTitle ? '\nTheo biên bản họp: ' + h(String(b.fromMinutesTitle).slice(0, 150)) : ''}\n\n<a href="${h(origin)}">Mở BPC Flow</a>`);
+    })().catch(e => console.error('Gửi Telegram giao việc lỗi:', e.message));
+  }
   if (cmNew && BOT_TOKEN && cmP[1] !== req.user.id) {          // bình luận mới: báo cho chủ công việc qua Telegram
     const origin = APP_URL || `${req.protocol}://${req.get('host')}`;
     (async () => {
@@ -367,6 +383,14 @@ api.post('/restore', express.json({ limit: '300mb' }), async (req, res) => {
 api.get('/profiles', async (req, res) => {
   const out = {}; for (const id of String(req.query.ids || '').split(',').filter(x => /^\d+$/.test(x)).slice(0, 200)) { const u = await store.getUser(id); if (u && (u.approved || isHeadUser(u))) out[id] = { name: u.name }; }
   res.json(out);
+});
+api.get('/assignables', async (req, res) => {        // danh sách người nhận việc và người được giao thay (trưởng ban, phó phòng, thư ký)
+  if (!req.user.manager && !req.user.admin) return res.status(403).json({ error: 'forbidden' });
+  const us = (await store.listUsers()).filter(u => !isAdminUser(u) && (isHeadUser(u) || u.approved));
+  res.json({
+    members: us.filter(u => !isHeadUser(u)).map(u => ({ id: u.id, name: u.name })),
+    givers: us.filter(u => isHeadUser(u) || (u.role === 'deputy' && FIELD_BY_ID[u.dept])).map(u => ({ id: u.id, name: u.name, role: isHeadUser(u) ? 'head' : 'deputy', dept: isHeadUser(u) ? null : u.dept, field: isHeadUser(u) ? null : FIELD_BY_ID[u.dept] }))
+  });
 });
 api.get('/users', async (req, res) => {
   if (!req.user.manager && !req.user.admin) return res.status(403).json({ error: 'forbidden' });

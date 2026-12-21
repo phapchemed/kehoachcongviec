@@ -47,6 +47,9 @@
     canEdit: function () { return loadMe().then(function (m) { return m.role === 'head' || m.role === 'deputy'; }); },
     role: function () { return loadMe().then(function (m) { return m.role; }); },
     dept: function () { return loadMe().then(function (m) { return m.field ? FN[m.field] : ''; }); },
+    canPost: function () { return loadMe().then(function (m) { return m.role === 'head' || m.role === 'deputy' || !!m.admin; }); },
+    isAdmin: function () { return loadMe().then(function (m) { return !!m.admin; }); },
+    assignables: function () { return api('/api/assignables').then(function (r) { return r.json(); }); },
     isOwner: function () { return loadMe().then(function (m) { return m.role === 'head'; }); },
     me: function () { return loadMe().then(function (m) { return { id: m.id, name: m.name }; }); },
     profiles: function (ids) { return api('/api/profiles?ids=' + encodeURIComponent(ids.join(','))).then(function (r) { return r.json(); }); }

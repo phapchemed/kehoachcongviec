@@ -74,6 +74,13 @@ main{max-width:1180px;margin:0 auto;padding:20px 32px 48px}
 .tools input[type=search]{min-width:200px;flex:1}
 .task{display:grid;grid-template-columns:28px 1fr auto;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:8px;align-items:start}
 .task.imp{border-left:4px solid var(--bad)}
+.task.asg-head{--c:#7c4dbc}.task.asg-dn{--c:#d9822b}.task.asg-yt{--c:#2e9e6b}.task.asg-tc{--c:#3b82c4}.task.asg-x{--c:#6b7c8d}
+.task[class*="asg-"]{border-left:6px solid var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 13%,var(--card)),var(--card) 42%)}
+.tag.asg{background:var(--c,#6b7c8d);color:#fff;font-weight:600}.tag.asg.asg-head{--c:#7c4dbc}.tag.asg.asg-dn{--c:#d9822b}.tag.asg.asg-yt{--c:#2e9e6b}.tag.asg.asg-tc{--c:#3b82c4}
+.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin:0 0 10px;align-items:center}.lg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.kind{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:#d9eef0;color:#0a5a62}.kind.tb{background:#fdecc8;color:#8a5a00}
+.ptabs{display:flex;gap:4px;margin-top:10px;border-bottom:2px solid var(--line)}.ptabs button{font:inherit;border:0;background:none;padding:8px 12px;cursor:pointer;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px;font-weight:600}.ptabs button.on{color:var(--pri);border-bottom-color:var(--pri)}
+.bbt{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}.bbt th{font-size:13px;color:var(--mut);text-align:left;padding:4px 6px}.bbt td{padding:6px;border-top:1px solid var(--line);vertical-align:middle}.bbt input,.bbt select{width:100%;padding:6px 6px;font-size:14px}
 .task.isdone .ttl{text-decoration:line-through;color:var(--mut)}
 .task .ttl{font-weight:600;cursor:pointer}
 .task .ttl:hover{color:var(--pri)}
@@ -218,7 +225,11 @@ function saveReport(o,m,patch){
 /* ============ Trạng thái giao diện ============ */
 const U={month:curMonth(),tab:"home",view:"list",q:"",fs:"",fa:"",fc:"",fi:false,hideDone:false,who:"me"};
 const tabsFor=()=>[["home","Tổng quan"],["tasks","Công việc"]].concat([["notice",mode==="db"?"Nhắc việc":"Nhắc việc"],["sum","Tổng kết"]]);
-let ISHEAD=false;
+let ISHEAD=false,CANPOST=false,ADMIN=false,ASG=null;
+const FCODE={"Doanh nghiệp":"dn","Y tế":"yt"};const fcode=n=>FCODE[n]||"tc";
+const myRoleCode=()=>ROLE==="head"?"head":ROLE==="deputy"?fcode(DEPT):"";
+const ASGL={head:"Trưởng ban giao",dn:"PP Doanh nghiệp giao",yt:"PP Y tế giao",tc:"PP Tranh chấp giao"};
+const BBD={};
 const roleName=()=>ROLE==="head"?"Trưởng ban":ROLE==="deputy"?"Phó phòng "+DEPT:"Thành viên";
 const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
 const inScope=o=>!HEAD||U.who==="all"||o===sc();
@@ -289,35 +300,106 @@ const annUnseen=()=>mode==="db"?S.announcements.filter(a=>a.createdAt>annSeenAt(
 function annMarkSeen(){try{localStorage.setItem(ANN_KEY,String(Math.max(0,...S.announcements.map(a=>a.createdAt))))}catch(e){}}
 function annCard(){
   if(mode!=="db")return"";
-  const all=[...S.announcements].sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.createdAt-a.createdAt);
+  const kf=U.annK||"all";
+  const all=[...S.announcements].filter(a=>kf==="all"||(a.kind||"tb")===kf).sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0)||b.createdAt-a.createdAt);
   const list=U.annAll?all:all.slice(0,3);const seen=annSeenAt();const nu=annUnseen();
-  const item=a=>`<div class="note" style="display:block;${a.pinned?"border-left:4px solid #e0a100":""}">
-    <div class="row" style="justify-content:space-between"><b>${a.pinned?"📌 ":""}${esc(a.title||"(không tiêu đề)")}${a.createdAt>seen&&a.author!==ME?' <span class="tag blocked">MỚI</span>':""}</b>
-     <span class="mut" style="font-size:14px">${new Date(a.createdAt).toLocaleString("vi-VN")} · ${esc(a.byRole||"Trưởng ban")}</span></div>
+  const item=a=>{const bb=a.kind==="bb";const rows=a.rows||[];const dr=rows.filter(r=>r.st==="draft").length;const op=!!(U.bbOpen||{})[a.id];
+   return `<div class="note" style="display:block;${a.pinned?"border-left:4px solid #e0a100":""}">
+    <div class="row" style="justify-content:space-between"><b><span class="kind ${bb?"":"tb"}">${bb?"📝 Biên bản họp":"📢 Thông báo"}</span> ${a.pinned?"📌 ":""}${esc(a.title||"(không tiêu đề)")}${a.createdAt>seen&&a.author!==ME?' <span class="tag blocked">MỚI</span>':""}${bb&&dr&&CANPOST?` <span class="tag med">${dr} việc nháp</span>`:""}</b>
+     <span class="mut" style="font-size:14px">${bb&&a.meetDate?"Họp "+fdate(a.meetDate)+" · ":""}${new Date(a.createdAt).toLocaleString("vi-VN")} · ${esc(a.byRole||"Trưởng ban")}${a.byName?" "+esc(a.byName):""}</span></div>
     ${a.body?`<div style="white-space:pre-wrap;margin-top:4px;word-break:break-word">${esc(a.body)}</div>`:""}
-    ${ISHEAD&&a.tgResult?`<div class="mut" style="font-size:14px;margin-top:4px">📨 Telegram: ${a.tgResult.status==="sending"?"đang gửi…":a.tgResult.dev?"(chế độ thử, không gửi thật)":"đã gửi "+a.tgResult.sent+"/"+a.tgResult.total}${a.tgResult.failed&&a.tgResult.failed.length?` · chưa gửi được: ${esc(a.tgResult.failed.join(", "))} (người này cần mở bot Telegram và bấm Start)`:""}</div>`:""}
-    ${ISHEAD?`<div class="row" style="margin-top:6px"><button class="btn sm" data-act="annedit" data-id="${a.id}">Sửa</button><button class="btn sm" data-act="annpin" data-id="${a.id}">${a.pinned?"Bỏ ghim":"Ghim"}</button><button class="btn sm danger" data-act="anndel" data-id="${a.id}">Xoá</button></div>`:""}</div>`;
-  return `<div class="card" style="margin-bottom:12px;border-color:var(--pri)"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">📢 Thông báo chung của Ban Pháp chế${nu?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:14px">${nu} mới</span>`:""}</h3>
-    <div class="row">${nu?'<button class="btn sm" data-act="annseen">✓ Đã xem</button>':""}${ISHEAD?'<button class="btn sm pri" data-act="annnew">+ Đăng thông báo</button>':""}</div></div>
-    ${list.length?list.map(item).join(""):`<div class="mut">${ISHEAD?"Chưa có thông báo. Bấm “+ Đăng thông báo” để gửi cho cả ban.":"Chưa có thông báo chung."}</div>`}
+    ${bb&&a.file?`<div class="att" style="margin-top:6px">📎 <a href="${esc(safeUrl(a.file.url))}" target="_blank" rel="noopener">${esc(a.file.name)}</a>${a.file.size?`<span class="mut" style="font-size:13px">${fsize(a.file.size)}</span>`:""}</div>`:""}
+    ${bb?`<div class="ptabs"><button data-act="bbtab" data-id="${a.id}" data-v="0" class="${op?"":"on"}">Nội dung</button><button data-act="bbtab" data-id="${a.id}" data-v="1" class="${op?"on":""}">📋 Phân công việc (${rows.length})</button></div>${op?bbPanel(a):""}`:""}
+    ${CANPOST&&a.tgResult?`<div class="mut" style="font-size:14px;margin-top:4px">📨 Telegram: ${a.tgResult.status==="sending"?"đang gửi…":a.tgResult.dev?"(chế độ thử, không gửi thật)":"đã gửi "+a.tgResult.sent+"/"+a.tgResult.total}${a.tgResult.failed&&a.tgResult.failed.length?` · chưa gửi được: ${esc(a.tgResult.failed.join(", "))} (người này cần mở bot Telegram và bấm Start)`:""}</div>`:""}
+    ${CANPOST?`<div class="row" style="margin-top:6px"><button class="btn sm" data-act="annedit" data-id="${a.id}">Sửa</button><button class="btn sm" data-act="annpin" data-id="${a.id}">${a.pinned?"Bỏ ghim":"Ghim"}</button><button class="btn sm danger" data-act="anndel" data-id="${a.id}">Xoá</button></div>`:""}</div>`};
+  const chip=(k,l)=>`<button class="btn sm ${kf===k?"pri":""}" data-act="annk" data-v="${k}">${l}</button>`;
+  return `<div class="card" style="margin-bottom:12px;border-color:var(--pri)"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">📣 Bảng tin của Ban Pháp chế${nu?` <span class="badge" style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:14px">${nu} mới</span>`:""}</h3>
+    <div class="row">${chip("all","Tất cả")}${chip("tb","Thông báo")}${chip("bb","Biên bản họp")}${nu?'<button class="btn sm" data-act="annseen">✓ Đã xem</button>':""}${CANPOST?'<button class="btn sm pri" data-act="annnew">+ Đăng bài</button>':""}</div></div>
+    ${list.length?list.map(item).join(""):`<div class="mut">${CANPOST?"Chưa có bài nào. Bấm “+ Đăng bài” để gửi thông báo hoặc đăng biên bản họp cho cả ban.":"Chưa có thông báo chung."}</div>`}
     ${all.length>3?`<div style="margin-top:6px"><button class="btn sm" data-act="annall">${U.annAll?"Thu gọn":"Xem tất cả ("+all.length+")"}</button></div>`:""}</div>`;
 }
+/* ----- biên bản họp: bảng phân công ----- */
+const asgMembers=()=>ASG?ASG.members:owners().filter(o=>o!==ME).map(o=>({id:o,name:wn(o)}));
+const asgGivers=()=>ASG?ASG.givers:[{id:ME,name:"Tôi",role:"head"}];
+function bbRows(a){return BBD[a.id]||(BBD[a.id]=clean(a.rows||[]))}
+function giverSel(r){
+  if(!ADMIN)return`<span class="tag asg asg-${myRoleCode()||"x"}">${ASGL[myRoleCode()]||"Tôi giao"}</span>`;
+  return`<select data-bb="by">${asgGivers().map(g=>`<option value="${esc(g.id)}" ${g.id===r.by?"selected":""}>${esc(g.role==="head"?"Trưởng ban":"PP "+g.field)} · ${esc(g.name)}</option>`).join("")}</select>`}
+function bbPanel(a){
+  const rows=bbRows(a),dr=rows.some(r=>r.st==="draft");const ed=CANPOST&&dr;
+  const ownerName=r=>r.ownerName||wn(r.owner);
+  const stOf=r=>{if(r.st==="draft")return`<span class="tag med">Nháp</span>`;const t=S.tasks.find(x=>x.id===r.taskId);return`<span class="tag ${t&&t.status==="done"?"done":"doing"}">${t?(t.status==="done"?"Hoàn thành":t.seen?"Đã nhận":"Đã giao · chờ nhận"):"Đã giao"}</span>`};
+  const gname=r=>{const g=r.by&&asgGivers().find(x=>x.id===r.by);return`<span class="tag asg asg-${r.byCode||"x"}">${ASGL[r.byCode]||esc(r.byName||"Đã giao")}</span>`};
+  let h=`<div style="margin-top:8px">`;
+  if(ed)h+=`<div class="note" style="display:block">Dòng <b>nháp</b> chưa ai nhận được. Soạn xong bấm “Giao việc”: hệ thống tạo công việc (có màu theo người giao), đính kèm biên bản và nhắn Telegram cho từng người.${ADMIN?" Thư ký chọn <b>người giao thay</b> cho từng dòng; việc phó phòng chỉ giao được trong đúng mảng của họ.":" Việc sẽ được ghi là do bạn giao."} Không cần ai duyệt.</div>`;
+  if(!rows.length&&!ed)return h+`<div class="mut">Biên bản này chưa có phân công việc.</div></div>`;
+  h+=`<table class="bbt"><tr><th style="width:30%">Nội dung việc</th><th>Nhóm</th><th>Giao cho</th><th>Hạn</th><th>Người giao</th><th>Trạng thái</th>${ed?"<th></th>":""}</tr>`;
+  rows.forEach((r,i)=>{
+    if(r.st==="draft"&&ed){
+      const catFix=ROLE==="deputy";
+      h+=`<tr><td><input data-bb="t" data-id="${a.id}" data-i="${i}" value="${esc(r.t||"")}" placeholder="Việc cần làm"></td>
+      <td><select data-bb="cat" data-id="${a.id}" data-i="${i}" ${catFix?"disabled":""}><option value="">— chọn —</option>${CATS.map(c=>`<option ${(catFix?DEPT:r.cat)===c?"selected":""}>${esc(c)}</option>`).join("")}</select></td>
+      <td><select data-bb="owner" data-id="${a.id}" data-i="${i}"><option value="">— chọn —</option>${asgMembers().map(m=>`<option value="${esc(m.id)}" ${r.owner===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select></td>
+      <td><input type="date" data-bb="due" data-id="${a.id}" data-i="${i}" value="${esc(r.due||"")}"></td>
+      <td data-gi="${a.id}|${i}">${ADMIN?`<select data-bb="by" data-id="${a.id}" data-i="${i}"><option value="">— chọn —</option>${asgGivers().map(g=>`<option value="${esc(g.id)}" ${g.id===r.by?"selected":""}>${esc(g.role==="head"?"Trưởng ban":"PP "+g.field)} · ${esc(g.name)}</option>`).join("")}</select>`:giverSel(r)}</td>
+      <td>${stOf(r)}</td><td><button class="btn sm danger" data-act="bbdel" data-id="${a.id}" data-i="${i}" type="button">✕</button></td></tr>`;
+    }else h+=`<tr><td>${esc(r.t)}</td><td>${esc(r.cat)}</td><td>${esc(ownerName(r))}</td><td>${fdate(r.due)}</td><td>${gname(r)}</td><td>${stOf(r)}</td>${ed?"<td></td>":""}</tr>`});
+  h+=`</table>`;
+  if(ed)h+=`<div class="row" style="margin-top:10px"><button class="btn" data-act="bbadd" data-id="${a.id}" type="button">+ Thêm dòng</button><button class="btn" data-act="bbsave" data-id="${a.id}" type="button">Lưu nháp</button><span style="flex:1"></span><button class="btn pri" data-act="bbgive" data-id="${a.id}" type="button">Giao việc (${rows.filter(r=>r.st==="draft").length})</button></div>`;
+  return h+`</div>`}
+function bbSyncRows(a){const r=BBD[a.id];if(!r)return a.rows||[];return r}
+async function bbPersist(a,rows){const c=clean(a);c.rows=clean(rows).map(r=>{const x={...r};return x});c.tg=false;await save("announcements",c)}
+async function bbGive(a){
+  const rows=bbRows(a);const dr=rows.filter(r=>r.st==="draft");if(!dr.length)return;
+  for(const r of dr){
+    if(ROLE==="deputy")r.cat=DEPT;
+    if(!r.t||!r.t.trim()){toast("Còn dòng chưa nhập nội dung việc");return}
+    if(!r.cat){toast("Mỗi việc phải chọn nhóm việc");return}
+    if(!r.owner){toast("Mỗi việc phải chọn người nhận");return}
+    if(!r.due){toast("Mỗi việc phải có hạn hoàn thành");return}
+    if(ADMIN){const g=asgGivers().find(x=>x.id===r.by);if(!g){toast("Chọn người giao thay cho mỗi dòng");return}
+      if(g.role==="deputy"&&g.field!==r.cat){toast("“"+r.t+"”: phó phòng "+g.field+" chỉ giao được việc thuộc nhóm “"+g.field+"”");return}}
+  }
+  let ok=0,fail=0;
+  for(const r of dr){
+    const g=ADMIN?asgGivers().find(x=>x.id===r.by):null;
+    const code=ADMIN?(g.role==="head"?"head":fcode(g.field)):myRoleCode();
+    const mem=asgMembers().find(m=>m.id===r.owner);
+    const t={id:uid("t"),owner:r.owner,title:r.t.trim(),month:r.due.slice(0,7),category:r.cat,assignee:mem?mem.name:wn(r.owner),priority:r.pri||"med",important:false,status:"todo",progress:0,due:r.due,remindDays:3,note:"Giao theo biên bản họp ngày "+(a.meetDate?fdate(a.meetDate):fdate(new Date(a.createdAt).toISOString().slice(0,10)))+": "+(a.title||""),checklist:[],attachments:a.file?[clean(a.file)]:[],createdAt:Date.now(),updatedAt:Date.now(),
+      assignedBy:ADMIN?r.by:ME,assignedAt:Date.now(),assignedRole:code,seen:false,fromMinutes:a.id,fromMinutesTitle:a.title||"",fromMinutesDate:a.meetDate||""};
+    if(ADMIN)t.createdBy=ME;
+    try{await DB.doc("members/"+r.owner+"/tasks/"+t.id).set(clean(t));r.st="given";r.taskId=t.id;r.byCode=code;r.byName=ADMIN?g.name:USER_NAME();r.ownerName=t.assignee;r.by=t.assignedBy;ok++}catch(e){fail++}
+  }
+  try{await bbPersist(a,rows)}catch(e){}
+  toast(fail?`Đã giao ${ok} việc, ${fail} việc chưa giao được – thử lại`:`Đã giao ${ok} việc, kèm biên bản và nhắn Telegram cho người nhận`);render();
+}
+const USER_NAME=()=>{const n=NAMES[ME];return n&&n!=="Tôi"?n:roleName()};
 function openAnn(id){
-  const a=id?S.announcements.find(x=>x.id===id):null;D=null;AN=a?clean(a):{id:uid("a"),title:"",body:"",pinned:false,author:ME,createdAt:Date.now()};
-  $("#modal").innerHTML=`<h2>📢 ${a?"Sửa":"Đăng"} thông báo chung</h2><div class="f">
+  const a=id?S.announcements.find(x=>x.id===id):null;D=null;AN=a?clean(a):{id:uid("a"),kind:"tb",title:"",body:"",pinned:false,author:ME,createdAt:Date.now()};
+  const bb=AN.kind==="bb";
+  $("#modal").innerHTML=`<h2>${a?"Sửa":"Đăng"} bài trên bảng tin</h2><div class="f">
+   ${a?"":`<label class="w">Loại bài<select id="an_k"><option value="tb">📢 Thông báo chung</option><option value="bb">📝 Biên bản họp (kèm phân công việc)</option></select></label>`}
    <label class="w">Tiêu đề<input id="an_t" value="${esc(AN.title)}" placeholder="VD: Lịch họp giao ban tuần 3"></label>
-   <label class="w">Nội dung<textarea id="an_b" rows="6" placeholder="Nội dung gửi cho toàn ban…">${esc(AN.body)}</textarea></label>
+   <label class="w">Nội dung<textarea id="an_b" rows="5" placeholder="Nội dung gửi cho toàn ban…">${esc(AN.body)}</textarea></label>
+   <div id="an_bb" style="display:${bb?"block":"none"}" class="w"><label class="w">Ngày họp<input type="date" id="an_d" value="${esc(AN.meetDate||new Date().toISOString().slice(0,10))}"></label>
+    <label class="w">Tệp biên bản (Word / PDF)${ASSETS?`<input type="file" id="an_f">`:`<small class="mut"> · tải tệp chưa khả dụng ở chế độ này</small>`}</label><div id="an_fm" class="mut" style="font-size:14px">${AN.file?"📎 "+esc(AN.file.name):""}</div></div>
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="an_p" style="width:auto" ${AN.pinned?"checked":""}> 📌 Ghim lên đầu</label></div>
-   ${window.PHAPCHE_TG?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="an_tg" ${a?"":"checked"}> 📨 ${a?"Gửi lại":"Gửi"} thông báo này sang Telegram cho cả ban</label>`:""}
-   <div class="mut" style="font-size:14px;margin-top:6px">Thông báo hiển thị công khai cho mọi thành viên của ban.</div>
+   ${window.PHAPCHE_TG?`<label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="an_tg" ${a?"":"checked"}> 📨 ${a?"Gửi lại":"Gửi"} bài này sang Telegram cho cả ban</label>`:""}
+   <div class="mut" style="font-size:14px;margin-top:6px">Mọi thành viên của ban đều xem được. Biên bản họp có thêm tab “Phân công việc” để giao việc.</div>
    <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="annsave" type="button">${a?"Lưu":"Đăng"}</button></div>`;
   $("#ov").classList.add("on");setTimeout(()=>$("#an_t").focus(),30);
 }
 let AN=null;
 async function saveAnn(){
-  if(!AN||!ISHEAD)return;AN.byRole=roleName().replace(/ (Doanh nghiệp|Y tế|Tranh chấp.*)$/,"");AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;AN.tg=!!($("#an_tg")&&$("#an_tg").checked);
+  if(!AN||!CANPOST)return;const isNew=!S.announcements.some(x=>x.id===AN.id);
+  const k=$("#an_k");if(k)AN.kind=k.value;
+  AN.byRole=roleName().replace(/ (Doanh nghiệp|Y tế|Tranh chấp.*)$/,"");if(ADMIN){AN.byRole="Thư ký";AN.byName=USER_NAME()}
+  AN.title=$("#an_t").value.trim();AN.body=$("#an_b").value.trim();AN.pinned=$("#an_p").checked;AN.tg=!!($("#an_tg")&&$("#an_tg").checked);
+  if(AN.kind==="bb"){AN.meetDate=$("#an_d").value||"";if(!AN.title){toast("Hãy nhập tiêu đề biên bản");return}
+    if(isNew){AN.rows=[{id:uid("r"),t:"",cat:ROLE==="deputy"?DEPT:"",owner:"",due:"",by:ADMIN?"":ME,st:"draft"}];(U.bbOpen=U.bbOpen||{})[AN.id]=true}}
   if(!AN.title&&!AN.body){toast("Hãy nhập tiêu đề hoặc nội dung");return}
-  const o=AN;AN=null;$("#ov").classList.remove("on");await save("announcements",o);toast(o.tg?"Đã đăng và đang gửi sang Telegram…":"Đã đăng thông báo cho cả ban");
+  const o=AN;AN=null;$("#ov").classList.remove("on");await save("announcements",o);
+  toast(o.kind==="bb"&&isNew?"Đã đăng biên bản. Điền các dòng ở tab “Phân công việc” rồi bấm Giao việc":o.tg?"Đã đăng và đang gửi sang Telegram…":"Đã đăng cho cả ban");
 }
 
 /* ============ Giải trình ============ */
@@ -357,12 +439,12 @@ function taskCard(t,compact){
   const r=reminderOf(t);
   const due=t.due?`<span class="${r?(r.lv==="bad"?"due-bad":"due-warn"):""}">Hạn ${fdate(t.due)}${r?" · "+r.txt:""}</span>`:`<span>Chưa đặt hạn</span>`;
   const nb=notifyBtn(t);const na=(t.attachments||[]).length,nc=(t.checklist||[]),ncd=nc.filter(x=>x.done).length;
-  return `<div class="task ${t.important?"imp":""} ${t.status==="done"?"isdone":""}">
+  return `<div class="task ${t.important?"imp":""} ${t.status==="done"?"isdone":""} ${t.assignedBy?"asg-"+(t.assignedRole||"x"):""}">
    ${compact?"":`<button class="star ${t.important?"on":""}" ${canEditTask(t)?"":"disabled "}data-act="star" data-id="${t.id}" title="Đánh dấu ưu tiên">${t.important?"★":"☆"}</button>`}
    <div><div class="ttl" data-act="edit" data-id="${t.id}">${compact&&t.important?"★ ":""}${esc(t.title)}</div>
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
-     ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${nc.some(stepLate)&&t.status!=="done"?`<span class="due-bad" title="Có bước quá hạn">⚠ ${nc.filter(stepLate).length} bước quá hạn</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
+     ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${nc.some(stepLate)&&t.status!=="done"?`<span class="due-bad" title="Có bước quá hạn">⚠ ${nc.filter(stepLate).length} bước quá hạn</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag asg asg-${t.assignedRole||"x"}">📌 ${ASGL[t.assignedRole]||"Được giao việc"}${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.fromMinutes?`<span class="tag" title="${esc(t.fromMinutesTitle||"")}">📝 theo biên bản họp${t.fromMinutesDate?" "+fdate(t.fromMinutesDate):""}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
     ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
    <div class="side"><select class="st" data-act="setst" ${canEditTask(t)?"":"disabled "}data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     ${nb}</div></div>`;
@@ -401,7 +483,9 @@ function filtered(){
   const q=U.q.trim().toLowerCase();
   return monthTasks(U.month).filter(t=>(!U.fs||t.status===U.fs)&&(!U.fa||t.assignee===U.fa)&&(!U.fc||t.category===U.fc)&&(!U.fi||t.important)&&(!U.hideDone||t.status!=="done")&&(!q||(t.title+" "+(t.note||"")+" "+(t.assignee||"")).toLowerCase().includes(q))).sort(sortTasks);
 }
-const vTasks=()=>newBanner()+vTasks0();
+function asgLegend(){if(!T().some(t=>t.assignedBy))return"";
+  return`<div class="lg"><b>Màu việc được giao:</b><span><i style="background:#7c4dbc"></i>Trưởng ban</span><span><i style="background:#d9822b"></i>PP Doanh nghiệp</span><span><i style="background:#2e9e6b"></i>PP Y tế</span><span><i style="background:#3b82c4"></i>PP Tranh chấp</span><span><i style="background:#6b7c8d"></i>Xám: việc giao trước đây (việc tự tạo không có màu)</span></div>`}
+const vTasks=()=>newBanner()+asgLegend()+vTasks0();
 function vTasks0(){
   const all=monthTasks(U.month);const people=[...new Set(T().map(t=>t.assignee).filter(Boolean))].sort();
   const list=filtered();
@@ -506,7 +590,7 @@ function vSum(){
 
 /* ============ Thông báo, cả ban ============ */
 function newAssigned(){return mode==="db"&&!HEAD?S.tasks.filter(t=>t.owner===ME&&t.assignedBy&&!t.seen&&t.status!=="done"):[]}
-function newBanner(){const a=newAssigned();return a.length?`<div class="alert warn">📌 Bạn có <b>${a.length}</b> việc mới được trưởng ban giao: ${a.slice(0,5).map(t=>`<a href="#" data-act="edit" data-id="${t.id}" style="color:var(--pri)">${esc(t.title)}</a>`).join(" · ")}${a.length>5?" …":""}<div class="mut" style="font-size:14px">Bấm “✓ Đã nhận việc” trên từng việc để xác nhận với trưởng ban.</div></div>`:""}
+function newBanner(){const a=newAssigned();return a.length?`<div class="alert warn">📌 Bạn có <b>${a.length}</b> việc mới được giao: ${a.slice(0,5).map(t=>`<a href="#" data-act="edit" data-id="${t.id}" style="color:var(--pri)">${esc(t.title)}</a>`).join(" · ")}${a.length>5?" …":""}<div class="mut" style="font-size:14px">Bấm “✓ Đã nhận việc” trên từng việc để xác nhận với người giao.</div></div>`:""}
 function notifyBtn(t){
   return (mode==="db"&&!HEAD&&t.owner===ME&&t.assignedBy&&!t.seen)?`<button class="btn sm pri" data-act="accept" data-id="${t.id}">✓ Đã nhận việc</button>`:"";
 }
@@ -647,7 +731,7 @@ async function saveTask(){
   {const r=needsExplain(D);if(r&&!hasEx(D)&&(!HEAD||D.owner===ME)){
     if(!$("#f_ex"))$("#f_note").closest("label").insertAdjacentHTML("afterend",exField(D,r));
     toast("Việc "+r.toLowerCase()+": vui lòng nhập giải trình lý do trước khi lưu");$("#f_ex").focus();return}}
-  if(HEAD&&D.owner!==ME&&(!old||old.owner!==D.owner)){const prev=old?old.owner:null;D.assignedBy=ME;D.assignedAt=Date.now();D.seen=false;if(!D.assignee||(prev&&D.assignee===wn(prev)))D.assignee=wn(D.owner)}
+  if(HEAD&&D.owner!==ME&&(!old||old.owner!==D.owner)){const prev=old?old.owner:null;D.assignedBy=ME;D.assignedRole=myRoleCode();D.assignedAt=Date.now();D.seen=false;if(!D.assignee||(prev&&D.assignee===wn(prev)))D.assignee=wn(D.owner)}
   const o=D;delete o._new;D=null;$("#ov").classList.remove("on");
   U.month=o.month;if(old&&old.owner!==o.owner)await del("tasks",o.id);await save("tasks",o);toast(o.assignedBy&&(!old||old.owner!==o.owner)?"Đã giao việc cho "+wn(o.owner):"Đã lưu công việc");
 }
@@ -734,6 +818,12 @@ document.addEventListener("click",async e=>{
     case"carry":carryOver();break;
     case"exsave":{const t=find(id);const ta=document.querySelector('[data-exid="'+id+'"]');if(t&&ta){const v=ta.value.trim();const c=clean(t);c.explain=v?{text:v,at:Date.now(),by:ME}:null;await save("tasks",c);toast(v?"Đã lưu giải trình":"Đã xoá giải trình")}break}
     case"annnew":openAnn(null);break;
+    case"annk":U.annK=el.dataset.v;render();break;
+    case"bbtab":(U.bbOpen=U.bbOpen||{})[id]=el.dataset.v==="1";render();break;
+    case"bbadd":{const a=S.announcements.find(x=>x.id===id);if(a){bbRows(a).push({id:uid("r"),t:"",cat:ROLE==="deputy"?DEPT:"",owner:"",due:"",by:ADMIN?"":ME,st:"draft"});render()}break}
+    case"bbdel":{const a=S.announcements.find(x=>x.id===id);if(a){bbRows(a).splice(+el.dataset.i,1);render()}break}
+    case"bbsave":{const a=S.announcements.find(x=>x.id===id);if(a){await bbPersist(a,bbRows(a));toast("Đã lưu nháp phân công")}break}
+    case"bbgive":{const a=S.announcements.find(x=>x.id===id);if(a)await bbGive(a);break}
     case"cmadd":addCm();break;
     case"cmdel":delCm(id);break;
     case"annedit":openAnn(id);break;
@@ -752,14 +842,19 @@ document.addEventListener("click",async e=>{
   }
 });
 document.addEventListener("change",e=>{
+  if(bbField(e))return;
   const el=e.target;const a=el.dataset&&el.dataset.act;
+  if(el.id==="an_k"){const b=$("#an_bb");if(b)b.style.display=el.value==="bb"?"block":"none";return}
+  if(el.id==="an_f"&&AN&&ASSETS){const f=el.files[0];if(f){const m=$("#an_fm");m.textContent="Đang tải lên…";ASSETS.upload(f).then(r=>{AN.file={name:f.name,url:r.url,id:r.id,size:r.sizeBytes||f.size};m.textContent="📎 "+f.name}).catch(()=>{m.textContent="Không tải lên được tệp"})}return}
   if(D&&(el.id==="f_due"||(el.dataset&&el.dataset.cd!==undefined))){syncChk();drawChk();return}
   if(a==="setst"){const t=find(el.dataset.id);if(t){const c=clean(t);applyStatus(c,el.value);save("tasks",c)}}
   else if(a==="who"){U.who=el.value;render()}
   else if(a==="fs"){U.fs=el.value;render()}else if(a==="fa"){U.fa=el.value;render()}else if(a==="fc"){U.fc=el.value;render()}
   else if(a==="fi"){U.fi=el.checked;render()}else if(a==="fh"){U.hideDone=el.checked;render()}
 });
+function bbField(e){const el=e.target;if(!el.dataset||!el.dataset.bb)return false;const a=S.announcements.find(x=>x.id===el.dataset.id);if(!a)return true;const r=bbRows(a)[+el.dataset.i];if(r)r[el.dataset.bb]=el.value;return true}
 document.addEventListener("input",e=>{
+  if(bbField(e))return;
   const el=e.target;
   if(el.id==="q"){U.q=el.value;const p=el.selectionStart;render();const n=$("#q");if(n){n.focus();n.setSelectionRange(p,p)}}
   else if(el.dataset&&el.dataset.rf){saveReport(sc(),U.month,{[el.dataset.rf]:el.value});const r=$("#rep");if(r)r.textContent=buildReport(U.month)}
@@ -785,7 +880,7 @@ render();
       const [db,as,dl,us]=await Promise.all([claude.use("db").catch(()=>null),claude.use("assets").catch(()=>null),claude.use("downloads").catch(()=>null),claude.use("user").catch(()=>null)]);
       ASSETS=as;DL=dl;USER=us;
       if(db&&us){
-        DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());ROLE=us.role?await us.role():(HEAD?"head":"member");ISHEAD=HEAD;DEPT=us.dept?await us.dept():"";U.who=HEAD?"all":"me";
+        DB=db;mode="db";ME=await us.id();HEAD=!!(await us.canEdit());ROLE=us.role?await us.role():(HEAD?"head":"member");ISHEAD=HEAD;DEPT=us.dept?await us.dept():"";ADMIN=us.isAdmin?!!(await us.isAdmin()):false;CANPOST=HEAD||(us.canPost?!!(await us.canPost()):false);if(CANPOST&&us.assignables)us.assignables().then(r=>{ASG=r;render()}).catch(()=>{});U.who=HEAD?"all":"me";
         let first=0;const NEED=4;
         const fail=e=>{if(!ready){clearTimeout(timer);startLocal("Không đọc được kho dữ liệu chung – đang lưu trên trình duyệt này")}};
         const subs={};

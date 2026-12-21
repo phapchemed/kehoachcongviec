@@ -86,3 +86,14 @@ Biến `DEPUTY_IDS` (Railway → Variables): danh sách `ID:mảng` hoặc `@use
 Biến `ADMIN_IDS` (ID số hoặc `@username`, cách nhau dấu phẩy) khai báo tài khoản quản trị hệ thống, tách khỏi trưởng ban. Quản trị **được**: quản lý thành viên (duyệt/thu hồi, đặt phó phòng và mảng), sao lưu và khôi phục dữ liệu, gửi nhắc việc ngay. Quản trị **không**: xem hay sửa việc, ghi chú, báo cáo, bình luận của người khác; giao việc; đăng thông báo chung; đổi tài khoản trưởng ban. Tài khoản quản trị không hiện trong bảng thành viên của trưởng ban, và trưởng ban không đổi được vai trò của quản trị (chỉ sửa biến). Người quản trị vẫn có dữ liệu riêng như thành viên thường.
 
 Checklist: mỗi bước **bắt buộc** có thời hạn riêng (`checklist[].due`; không thêm được bước thiếu ngày, không lưu được công việc còn bước thiếu hạn). Bước muộn hơn hạn công việc được cảnh báo (viền cam, hộp cảnh báo, hỏi xác nhận khi lưu). Tin Telegram mỗi sáng nhắc cả bước quá hạn và sắp đến hạn (theo số ngày nhắc trước của công việc), ghi “bước của …”; tổng hợp việc quá hạn của trưởng ban và phó phòng tính cả bước quá hạn của thành viên.
+
+## Bảng tin: thông báo và biên bản họp
+
+Khung thông báo ở tab Tổng quan là **Bảng tin của Ban**, có hai loại bài:
+
+- **Thông báo chung** (như trước).
+- **Biên bản họp**: có ngày họp, tệp đính kèm và tab **Phân công việc**. Người đăng soạn bảng (việc, nhóm, người nhận, hạn, người giao), lưu nháp, rồi bấm **Giao việc** để tạo công việc cho từng thành viên (đính kèm biên bản, nhắn Telegram, không cần ai duyệt).
+
+Quyền đăng bài và giao việc: trưởng ban, phó phòng (chỉ nhóm thuộc mảng của mình) và **người quản trị (`ADMIN_IDS`) kiêm thư ký**, giao thay trưởng ban hoặc một phó phòng. Thư ký vẫn không đọc được việc, ghi chú, báo cáo của người khác. Việc thư ký tạo ghi `assignedBy` = người được giao thay (người này sửa, xoá được) và `createdBy` = thư ký (cũng sửa, xoá được). Mọi thành viên đều xem được biên bản.
+
+Việc do cấp trên giao có viền và nhãn màu theo người giao: Trưởng ban (tím), PP Doanh nghiệp (cam), PP Y tế (xanh lá), PP Tranh chấp (xanh dương). Mọi việc mới được giao đều nhắn Telegram cho người nhận. API `GET /api/assignables` trả danh sách người nhận và người giao cho trưởng ban, phó phòng, quản trị.
