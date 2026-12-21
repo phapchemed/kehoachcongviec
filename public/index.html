@@ -126,6 +126,8 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 .chk{display:flex;gap:8px;align-items:center;margin-top:4px}
 .f .chk input[type=text]{flex:1;width:auto;min-width:0}
 .f .chk input[type=checkbox]{flex:none;width:auto}
+.f .chk input[type=date]{flex:none;width:auto}
+.f .chk input.late{border-color:var(--bad);color:var(--bad)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222a38;color:#fff;padding:9px 16px;border-radius:10px;z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.on{opacity:1}
 @media(max-width:640px){.f{grid-template-columns:1fr}.task{grid-template-columns:24px 1fr}.task .side{grid-column:1/-1;flex-direction:row;align-items:center;flex-wrap:wrap}}
@@ -345,7 +347,7 @@ function taskCard(t,compact){
    <div><div class="ttl" data-act="edit" data-id="${t.id}">${compact&&t.important?"★ ":""}${esc(t.title)}</div>
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}
-     ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
+     ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${nc.some(stepLate)&&t.status!=="done"?`<span class="due-bad" title="Có bước quá hạn">⚠ ${nc.filter(stepLate).length} bước quá hạn</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag doing">📌 Được giao việc${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
     ${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(t.explain.text.length>200?t.explain.text.slice(0,200)+"…":t.explain.text)}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
    <div class="side"><select class="st" data-act="setst" ${canEditTask(t)?"":"disabled "}data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     ${nb}</div></div>`;
@@ -554,7 +556,7 @@ function openTask(id,presetOwner){
    <label class="w">Ghi chú / nội dung xử lý<textarea id="f_note" rows="3">${esc(D.note)}</textarea></label>
    ${(()=>{const r=needsExplain(D);return r||hasEx(D)?exField(D,r):""})()}
    <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
-     <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
+     <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><input type="date" id="chk_due" title="Thời hạn của bước (không bắt buộc)" style="width:auto;flex:none"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
    <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Tài liệu đính kèm</div><div id="atts"></div>
      <div class="row" style="margin-top:6px">${ASSETS?`<input type="file" id="f_file" multiple style="flex:1">`:`<span class="mut" style="flex:1;font-size:14px">Tải tệp lên chưa khả dụng ở chế độ này – dùng liên kết tài liệu bên dưới.</span>`}</div>
      <div class="row" style="margin-top:6px"><input id="l_name" placeholder="Tên tài liệu" style="flex:1;min-width:120px"><input id="l_url" placeholder="https://… (liên kết Drive/SharePoint…)" style="flex:2;min-width:180px"><button class="btn sm" data-act="linkadd" type="button">+ Thêm liên kết</button></div>
@@ -566,7 +568,7 @@ function openTask(id,presetOwner){
   drawChk();drawAtts();drawCm();
   if(t&&!canEditTask(t)){
     document.querySelectorAll("#modal input,#modal select,#modal textarea").forEach(e=>{if(e.id!=="cm_new")e.disabled=true});
-    document.querySelectorAll('#modal [data-act="tasksave"],#modal [data-act="taskdel"],#modal [data-act="chkadd"],#modal [data-act="chkdel"],#modal [data-act="attdel"],#modal [data-act="linkadd"],#modal #chk_new,#modal #f_file,#modal #l_name,#modal #l_url').forEach(e=>e.style.display="none");
+    document.querySelectorAll('#modal [data-act="tasksave"],#modal [data-act="taskdel"],#modal [data-act="chkadd"],#modal [data-act="chkdel"],#modal [data-act="attdel"],#modal [data-act="linkadd"],#modal #chk_new,#modal #chk_due,#modal #f_file,#modal #l_name,#modal #l_url').forEach(e=>e.style.display="none");
     $("#modal h2").insertAdjacentHTML("afterend",'<div class="alert info" style="margin-bottom:10px">👁 Bạn chỉ xem và bình luận. Công việc của thành viên do chính thành viên chỉnh sửa.</div>');
   }
   if(isLocked(D)){["f_title","f_cat","f_due","f_pri","f_month","f_imp"].forEach(i=>{const e=$("#"+i);if(e)e.disabled=true});
@@ -575,13 +577,19 @@ function openTask(id,presetOwner){
   $("#chk_new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addChk()}};
   $("#ov").classList.add("on");setTimeout(()=>$("#f_title").focus(),30);
 }
+function stepLate(c){return !c.done&&!!c.due&&c.due<today()}
+function syncChk(){
+  document.querySelectorAll("[data-ci]").forEach(el=>{if(D.checklist[el.dataset.ci])D.checklist[el.dataset.ci].done=el.checked});
+  document.querySelectorAll("[data-ct]").forEach(el=>{if(D.checklist[el.dataset.ct])D.checklist[el.dataset.ct].t=el.value});
+  document.querySelectorAll("[data-cd]").forEach(el=>{if(D.checklist[el.dataset.cd])D.checklist[el.dataset.cd].due=el.value||""});
+}
 function drawChk(){
-  $("#chk").innerHTML=D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
+  $("#chk").innerHTML=D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><input type="date" data-cd="${i}" value="${esc(c.due||"")}" title="Thời hạn của bước" class="${stepLate(c)?"late":""}"><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
 }
 function drawAtts(){
   $("#atts").innerHTML=D.attachments.map((a,i)=>`<div class="att">📎 <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a><span class="mut" style="font-size:13px">${a.size?fsize(a.size):"liên kết"}</span><button class="btn sm danger" data-act="attdel" data-i="${i}" type="button">✕</button></div>`).join("")||`<div class="mut" style="font-size:14px">Chưa có tài liệu.</div>`;
 }
-function addChk(){const el=$("#chk_new");const v=el.value.trim();if(!v)return;D.checklist.push({t:v,done:false});el.value="";drawChk()}
+function addChk(){const el=$("#chk_new");const v=el.value.trim();if(!v)return;syncChk();const dd=$("#chk_due");D.checklist.push({t:v,done:false,due:dd?dd.value:""});el.value="";if(dd)dd.value="";drawChk()}
 async function uploadFiles(e){
   const files=[...e.target.files];if(!files.length||!ASSETS)return;const msg=$("#upmsg");
   for(const f of files){
@@ -599,6 +607,7 @@ function readForm(){
   D.important=$("#f_imp").checked;D.note=$("#f_note").value;
   document.querySelectorAll("[data-ci]").forEach(el=>D.checklist[el.dataset.ci].done=el.checked);
   document.querySelectorAll("[data-ct]").forEach(el=>D.checklist[el.dataset.ct].t=el.value);
+  document.querySelectorAll("[data-cd]").forEach(el=>D.checklist[el.dataset.cd].due=el.value||"");
   D.checklist=D.checklist.filter(c=>c.t.trim());
 }
 function applyStatus(t,st){
