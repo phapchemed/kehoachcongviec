@@ -238,7 +238,20 @@ function reminderOf(t){
   if(d<=lead)return{lv:"warn",d,txt:"Còn "+d+" ngày"};
   return null;
 }
-const allReminders=()=>T().map(t=>({t,r:reminderOf(t)})).filter(x=>x.r).sort((a,b)=>a.r.d-b.r.d||(b.t.important?1:0)-(a.t.important?1:0));
+function reminderOfStep(t,c){
+  if(t.status==="done"||t.carried||c.done||!c.due||!c.t)return null;
+  if(t.snooze&&t.snooze>today())return null;
+  const d=dayDiff(c.due,today()),lead=t.remindDays==null?3:Number(t.remindDays);
+  if(d<0)return{lv:"bad",d,txt:"Quá hạn "+(-d)+" ngày"};
+  if(d===0)return{lv:"bad",d,txt:"Đến hạn hôm nay"};
+  if(d<=lead)return{lv:"warn",d,txt:"Còn "+d+" ngày"};
+  return null;
+}
+const allReminders=()=>T().flatMap(t=>{
+  const a=[{t,r:reminderOf(t)}];
+  (t.checklist||[]).forEach((c,si)=>a.push({t,r:reminderOfStep(t,c),step:c,si}));
+  return a;
+}).filter(x=>x.r).sort((a,b)=>a.r.d-b.r.d||(b.t.important?1:0)-(a.t.important?1:0));
 const sortTasks=(a,b)=>(b.important?1:0)-(a.important?1:0)||(a.status==="done")-(b.status==="done")||({high:0,med:1,low:2}[a.priority]-{high:0,med:1,low:2}[b.priority])||(a.due||"9").localeCompare(b.due||"9");
 const monthTasks=m=>T().filter(t=>t.month===m);
 const mineMonth=m=>S.tasks.filter(t=>t.owner===ME&&t.month===m);
@@ -378,7 +391,7 @@ function vHome0(){
      ${notes.length?notes.map(n=>`<div class="note ${n.level==="urgent"?"urgent":""}"><div class="tx">${n.level==="urgent"?"🔴 ":"🟡 "}${esc(n.text)}<div class="mut" style="font-size:13px">${new Date(n.createdAt).toLocaleDateString("vi-VN")}${n.owner!==ME?" · "+esc(wn(n.owner)):""}</div></div>${n.owner===ME?`<button class="btn sm" data-act="notedone" data-id="${n.id}" title="Đã xử lý">✓ Xong</button><button class="btn sm danger" data-act="notedel" data-id="${n.id}" title="Xoá">✕</button>`:""}</div>`).join(""):`<div class="mut">Chưa có ghi chú ghim.</div>`}
     </div>
     <div class="card"><h3>⏰ Sắp đến hạn / quá hạn</h3>
-     ${rem.length?rem.map(x=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${x.t.id}"><div class="tx"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b> · ${x.t.important?"★ ":""}${esc(x.t.title)}<div class="mut" style="font-size:14px">${esc(x.t.assignee||"")} ${x.t.due?"· hạn "+fdate(x.t.due):""}</div></div></div>`).join("")+(allReminders().length>5?`<button class="btn sm" data-act="tab" data-v="notice">Xem tất cả (${allReminders().length})</button>`:""):`<div class="mut">Không có việc nào cần nhắc 🎉</div>`}
+     ${rem.length?rem.map(x=>`<div class="note" style="cursor:pointer" data-act="edit" data-id="${x.t.id}"><div class="tx"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b> · ${x.t.important?"★ ":""}${x.step?"☑ "+esc(x.step.t)+" <span class=\"mut\">(bước của “"+esc(x.t.title)+"”)</span>":esc(x.t.title)}<div class="mut" style="font-size:14px">${esc(x.t.assignee||"")} ${(x.step?x.step.due:x.t.due)?"· hạn "+fdate(x.step?x.step.due:x.t.due):""}</div></div></div>`).join("")+(allReminders().length>5?`<button class="btn sm" data-act="tab" data-v="notice">Xem tất cả (${allReminders().length})</button>`:""):`<div class="mut">Không có việc nào cần nhắc 🎉</div>`}
     </div>
     <div class="card" style="grid-column:1/-1"><h3>★ Công việc ưu tiên chưa hoàn thành – ${mLabel(U.month)}</h3>
      ${imp.length?imp.sort(sortTasks).map(t=>taskCard(t)).join(""):`<div class="mut">Chưa có việc nào được đánh dấu ưu tiên (bấm ☆ ở mỗi công việc).</div>`}</div>
@@ -432,9 +445,9 @@ const monthsTasksAll=()=>T().filter(t=>t.due&&t.due.slice(0,7)===U.month);
 function vRemind(){
   const rem=allReminders();const snoozed=T().filter(t=>t.snooze&&t.snooze>today()&&t.status!=="done");
   const grp=[["Quá hạn / đến hạn hôm nay",rem.filter(x=>x.r.lv==="bad")],["Sắp đến hạn",rem.filter(x=>x.r.lv==="warn")]];
-  return `<div class="alert info">Hệ thống nhắc theo hạn của từng công việc: mặc định nhắc trước <b>3 ngày</b> (chỉnh riêng trong từng công việc). Khi mở trang, các việc cần nhắc sẽ hiện ở đây và trên tab. Việc đã hoàn thành sẽ không còn được nhắc.${window.PHAPCHE_TG?" Ngoài ra, mỗi sáng hệ thống gửi tin nhắc qua Telegram cho từng người (trưởng ban nhận thêm tổng hợp cả ban).":""}</div>
-  ${grp.map(([n,a])=>`<div class="card" style="margin-bottom:12px"><h3>${n} (${a.length})</h3>${a.length?a.map(x=>`<div class="task ${x.t.important?"imp":""}" style="grid-template-columns:1fr auto"><div><div class="ttl" data-act="edit" data-id="${x.t.id}">${x.t.important?"★ ":""}${esc(x.t.title)}</div><div class="meta"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b><span>Hạn ${fdate(x.t.due)}</span>${x.t.assignee?`<span>👤 ${esc(x.t.assignee)}</span>`:""}<span class="tag ${x.t.status}">${STATUS[x.t.status]}</span><span>${mLabel(x.t.month)}</span></div></div>
-   <div class="row"><button class="btn sm" data-act="snooze" data-id="${x.t.id}" data-d="1">Nhắc lại ngày mai</button><button class="btn sm" data-act="snooze" data-id="${x.t.id}" data-d="3">Hoãn 3 ngày</button><button class="btn sm pri" data-act="finish" data-id="${x.t.id}">✓ Hoàn thành</button></div></div>`).join(""):`<div class="mut">Không có.</div>`}</div>`).join("")}
+  return `<div class="alert info">Hệ thống nhắc theo hạn của từng công việc và của từng bước trong checklist: mặc định nhắc trước <b>3 ngày</b> (chỉnh riêng trong từng công việc). Khi mở trang, các việc cần nhắc sẽ hiện ở đây và trên tab. Việc đã hoàn thành sẽ không còn được nhắc.${window.PHAPCHE_TG?" Ngoài ra, mỗi sáng hệ thống gửi tin nhắc qua Telegram cho từng người (trưởng ban nhận thêm tổng hợp cả ban).":""}</div>
+  ${grp.map(([n,a])=>`<div class="card" style="margin-bottom:12px"><h3>${n} (${a.length})</h3>${a.length?a.map(x=>`<div class="task ${x.t.important?"imp":""}" style="grid-template-columns:1fr auto"><div><div class="ttl" data-act="edit" data-id="${x.t.id}">${x.t.important?"★ ":""}${x.step?"☑ "+esc(x.step.t):esc(x.t.title)}${x.step?` <span class="mut" style="font-weight:400;font-size:14px">(bước của “${esc(x.t.title)}”)</span>`:""}</div><div class="meta"><b class="${x.r.lv==="bad"?"due-bad":"due-warn"}">${x.r.txt}</b><span>Hạn ${fdate(x.step?x.step.due:x.t.due)}</span>${x.t.assignee?`<span>👤 ${esc(x.t.assignee)}</span>`:""}<span class="tag ${x.t.status}">${STATUS[x.t.status]}</span><span>${mLabel(x.t.month)}</span></div></div>
+   <div class="row"><button class="btn sm" data-act="snooze" data-id="${x.t.id}" data-d="1">Nhắc lại ngày mai</button><button class="btn sm" data-act="snooze" data-id="${x.t.id}" data-d="3">Hoãn 3 ngày</button>${x.step?(canEditTask(x.t)?`<button class="btn sm pri" data-act="stepdone" data-id="${x.t.id}" data-i="${x.si}">✓ Xong bước</button>`:""):`<button class="btn sm pri" data-act="finish" data-id="${x.t.id}">✓ Hoàn thành</button>`}</div></div>`).join(""):`<div class="mut">Không có.</div>`}</div>`).join("")}
   ${snoozed.length?`<div class="card"><h3>Đang tạm hoãn nhắc (${snoozed.length})</h3>${snoozed.map(t=>`<div class="note"><div class="tx">${esc(t.title)} <span class="mut">– nhắc lại từ ${fdate(t.snooze)}</span></div><button class="btn sm" data-act="unsnooze" data-id="${t.id}">Bỏ hoãn</button></div>`).join("")}</div>`:""}`;
 }
 
@@ -715,6 +728,7 @@ document.addEventListener("click",async e=>{
     case"notedel":del("notes",id);break;
     case"snooze":{const t=find(id);if(t){const c=clean(t);const d=new Date();d.setDate(d.getDate()+Number(el.dataset.d));c.snooze=ymd(d);save("tasks",c);toast("Sẽ nhắc lại từ "+fdate(c.snooze))}break}
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
+    case"stepdone":{const t=find(id);const i=+el.dataset.i;if(t&&t.checklist&&t.checklist[i]){const c=clean(t);c.checklist[i].done=true;save("tasks",c);toast("Đã hoàn thành bước")}break}
     case"finish":{const t=find(id);if(t){const c=clean(t);applyStatus(c,"done");save("tasks",c);toast("Đã hoàn thành")}break}
     case"copyprev":copyPrev();break;
     case"carry":carryOver();break;
