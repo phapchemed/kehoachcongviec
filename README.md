@@ -80,3 +80,7 @@ Trưởng ban bấm **♻️ Khôi phục từ tệp**, chọn tệp `bpcflow-ba
 ## Khai báo phó phòng bằng biến môi trường
 
 Biến `DEPUTY_IDS` (Railway → Variables): danh sách `ID:mảng` hoặc `@username:mảng`, cách nhau dấu phẩy. Mảng: `dn` = Doanh nghiệp, `yt` = Y tế, `tc` = Tranh chấp/khiếu nại/lao động. Ví dụ: `123456789:dn,987654321:yt`. Khi người đó đăng nhập (hoặc khi máy chủ khởi động nếu họ đã có tài khoản), hệ thống tự đặt vai trò Phó phòng, đúng mảng và đã duyệt. Trưởng ban không đổi được vai trò hay mảng của họ trong danh sách thành viên; muốn đổi thì sửa biến. Xoá một người khỏi biến không tự hạ quyền: trưởng ban đổi vai trò của họ trong danh sách thành viên.
+
+## Tài khoản quản trị hệ thống (ADMIN_IDS)
+
+Biến `ADMIN_IDS` (ID số hoặc `@username`, cách nhau dấu phẩy) khai báo tài khoản quản trị hệ thống, tách khỏi trưởng ban. Quản trị **được**: quản lý thành viên (duyệt/thu hồi, đặt phó phòng và mảng), sao lưu và khôi phục dữ liệu, gửi nhắc việc ngay. Quản trị **không**: xem hay sửa việc, ghi chú, báo cáo, bình luận của người khác; giao việc; đăng thông báo chung; đổi tài khoản trưởng ban. Tài khoản quản trị không hiện trong bảng thành viên của trưởng ban, và trưởng ban không đổi được vai trò của quản trị (chỉ sửa biến). Người quản trị vẫn có dữ liệu riêng như thành viên thường.

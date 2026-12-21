@@ -73,10 +73,10 @@
       var top = document.querySelector('#acct') || document.querySelector('.top'); if (!top) return;
       var box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;align-items:center;font-size:12px';
       var mk = function (t) { var b = document.createElement('button'); b.className = 'btn sm'; b.textContent = t; return b; };
-      var who = document.createElement('span'); var head = me.role === 'head', dep = me.role === 'deputy'; who.textContent = (head ? '👑 Trưởng ban' : dep ? '🛡 Phó phòng' : '👤 Thành viên') + ' · ' + me.name + (me.field ? ' · ' + FN[me.field] : ''); who.style.cssText = 'font-weight:600;padding:2px 8px;border-radius:10px;background:' + (head ? '#fdf0d4;color:#8a5a00' : dep ? '#e3f0e0;color:#2c6b34' : 'var(--soft);color:var(--ink)'); box.appendChild(who);
+      var who = document.createElement('span'); var head = me.role === 'head', dep = me.role === 'deputy', adm0 = !!me.admin; who.textContent = (head ? '👑 Trưởng ban' : adm0 ? '🛠 Quản trị' : dep ? '🛡 Phó phòng' : '👤 Thành viên') + ' · ' + me.name + (me.field ? ' · ' + FN[me.field] : ''); who.style.cssText = 'font-weight:600;padding:2px 8px;border-radius:10px;background:' + (head ? '#fdf0d4;color:#8a5a00' : adm0 ? '#e6e3f7;color:#4a3f9a' : dep ? '#e3f0e0;color:#2c6b34' : 'var(--soft);color:var(--ink)'); box.appendChild(who);
       var out = mk('Đăng xuất'); out.onclick = function () { api('/auth/logout', { method: 'POST' }).then(function () { location.href = '/'; }); }; box.appendChild(out);
       if (me.role === 'deputy') { var adm2 = mk('👥 Thành viên'); box.insertBefore(adm2, out); adm2.onclick = function () { openAdmin(me); }; }
-      if (me.role === 'head') {
+      if (me.role === 'head' || me.admin) {
         var adm = mk('👥 Thành viên'); box.insertBefore(adm, out); adm.onclick = function () { openAdmin(me); };
         var rm = mk('📨 Gửi nhắc việc ngay'); box.insertBefore(rm, out);
         rm.onclick = function () {
@@ -116,7 +116,7 @@
     }).catch(function () {});
   });
   function openAdmin(me) {
-    var head = me.role === 'head';
+    var head = me.role === 'head' || !!me.admin;
     var ov = document.createElement('div'); ov.className = 'ov on'; ov.style.zIndex = 90;
     var md = document.createElement('div'); md.className = 'modal'; ov.appendChild(md); document.body.appendChild(ov);
     ov.addEventListener('mousedown', function (e) { if (e.target === ov) ov.remove(); });
@@ -131,9 +131,9 @@
         users.sort(function (a, b) { return (a.approved - b.approved) || ((a.dept || '').localeCompare(b.dept || '')) || (a.created_at - b.created_at); }).forEach(function (u) {
           var row = document.createElement('div'); row.className = 'note'; row.style.flexWrap = 'wrap';
           var tx = document.createElement('div'); tx.className = 'tx';
-          tx.textContent = u.name + (u.username ? ' (@' + u.username + ')' : '') + ' · ' + (u.head ? 'Trưởng ban' : u.role === 'deputy' ? 'Phó phòng · mảng ' + (dn[u.field] || '?') : 'Thành viên') + (!u.approved ? ' · ĐÃ BỊ THU HỒI' : '');
+          tx.textContent = u.name + (u.username ? ' (@' + u.username + ')' : '') + ' · ' + (u.head ? 'Trưởng ban' : u.admin ? 'Quản trị hệ thống' : u.role === 'deputy' ? 'Phó phòng · mảng ' + (dn[u.field] || '?') : 'Thành viên') + (!u.approved ? ' · ĐÃ BỊ THU HỒI' : '');
           row.appendChild(tx);
-          if (head && !u.head) {
+          if (head && !u.head && !u.admin) {
             row.appendChild(sel([['', '— mảng —']].concat(fields.map(function (d) { return [d.id, d.name]; })), u.field || '', function (v) { post(u.id, { action: 'setfield', field: v }); }));
             row.appendChild(sel([['member', 'Thành viên'], ['deputy', 'Phó phòng']], u.role, function (v) { post(u.id, { action: 'setrole', role: v }); }));
             var b = document.createElement('button'); b.className = 'btn sm' + (u.approved ? ' danger' : ' pri'); b.textContent = u.approved ? 'Thu hồi' : 'Duyệt';

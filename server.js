@@ -33,6 +33,9 @@ function cookieOf(req, name) { const m = (req.headers.cookie || '').split(/;\s*/
 const DEPUTY_MAP = {};
 for (const part of (process.env.DEPUTY_IDS || '').split(',')) { const m = part.trim().match(/^@?([^:\s]+)\s*:\s*(dn|yt|tc)$/i); if (m) DEPUTY_MAP[m[1].toLowerCase()] = m[2].toLowerCase(); }
 const envDeputyField = u => !!u && (DEPUTY_MAP[u.id] || (u.username && DEPUTY_MAP[u.username.toLowerCase()]) || null);
+/* ADMIN_IDS: tài khoản quản trị hệ thống (ID hoặc @username, cách nhau dấu phẩy). Quản lý tài khoản, sao lưu/khôi phục, gửi nhắc việc; KHÔNG xem hay sửa nội dung công việc, ghi chú, báo cáo của người khác. */
+const ADMINS = (process.env.ADMIN_IDS || '').split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+const isAdminUser = u => !!u && (ADMINS.includes(u.id) || (!!u.username && ADMINS.includes(u.username.toLowerCase())));
 const isHeadUser = u => !!u && (HEADS.includes(u.id) || (u.username && HEADS.includes(u.username.toLowerCase())));
 async function loadUser(req) {
   const c = cookieOf(req, 'sid'); const i = c.lastIndexOf('.'); if (i < 0) return null;
@@ -43,7 +46,9 @@ async function loadUser(req) {
   u.field = FIELD_BY_ID[u.dept] || null;                           // mảng công việc phụ trách (dn / yt / tc)
   u.deputy = !u.head && u.role === 'deputy' && !!u.field;          // phó phòng: xem & giao việc thuộc mảng của mình
   u.manager = u.head || u.deputy;
-  u.ok = u.head || !!u.approved; return u;
+  u.admin = !u.head && isAdminUser(u);                            // quản trị hệ thống
+  u.sysop = u.head || u.admin;                                     // được quản lý tài khoản, sao lưu/khôi phục, gửi nhắc
+  u.ok = u.head || u.admin || !!u.approved; return u;
 }
 
 /* ---------- đăng nhập Telegram ---------- */
@@ -55,7 +60,7 @@ function verifyTelegram(q) {
   return safeEq(h, String(q.hash)) && Date.now() / 1000 - Number(q.auth_date) < 86400;
 }
 async function applyEnvDeputy(u) {
-  const f = envDeputyField(u); if (!f || isHeadUser(u)) return;
+  const f = envDeputyField(u); if (!f || isHeadUser(u) || isAdminUser(u)) return;
   if (u.role !== 'deputy' || u.dept !== f || !u.approved) await store.setUser(u.id, { role: 'deputy', dept: f, approved: true });
 }
 async function loginAs(res, tg) {
@@ -64,6 +69,7 @@ async function loginAs(res, tg) {
   const u = await store.upsertUser({ id, name, username: tg.username || null, photo: tg.photo_url || null }, !REQUIRE_APPROVAL);
   if (isHeadUser(u) && (u.role !== 'head' || !u.approved)) await store.setUser(id, { role: 'head', approved: true });
   else if (!isHeadUser(u) && u.role === 'head') await store.setUser(id, { role: 'member' });   // hết là trưởng ban
+  if (isAdminUser(u) && !isHeadUser(u) && (!u.approved || u.role === 'head')) await store.setUser(id, { role: 'member', approved: true });
   await applyEnvDeputy(u);
   setSession(res, id); res.redirect('/');
 }
@@ -251,7 +257,7 @@ api.use(async (req, res, next) => {
   if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'app') return res.status(403).json({ error: 'csrf' });
   next();
 });
-api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : req.user.deputy ? 'deputy' : 'member', field: req.user.field ? req.user.dept : null, ok: req.user.ok }));
+api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : req.user.deputy ? 'deputy' : 'member', admin: !!req.user.admin, field: req.user.field ? req.user.dept : null, ok: req.user.ok }));
 api.get('/fields', (req, res) => res.json(FIELDS));
 api.use((req, res, next) => (req.path === '/me' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
 
@@ -269,9 +275,9 @@ const pathOk = async (req, res, odd) => {
 api.get('/col', async (req, res) => {
   const p = await pathOk(req, res, true); if (!p) return;
   let docs = await store.listCol(p);
-  if (p === 'members' && !req.user.head) {            // phó phòng: danh sách thành viên đã duyệt (không gồm trưởng ban)
+  if (p === 'members') {            // không liệt kê tài khoản quản trị; phó phòng chỉ thấy thành viên đã duyệt (không gồm trưởng ban)
     const us = new Map((await store.listUsers()).map(x => [x.id, x]));
-    docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && !isHeadUser(t) && t.approved); });
+    docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && !isAdminUser(t) && (req.user.head || (!isHeadUser(t) && t.approved))); });
   }
   if (isOthersTask(req.user, p) || isOthersCm(req.user, p)) docs = docs.filter(d => d.data && d.data.category === req.user.field);   // chỉ việc thuộc mảng của mình
   res.json({ docs });
@@ -305,17 +311,17 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
 api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true)) || !(await assignOk(req.user, p, true)) || !(await commentOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
 
 api.post('/reminders/run', async (req, res) => {
-  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  if (!req.user.sysop) return res.status(403).json({ error: 'forbidden' });
   if (!BOT_TOKEN) return res.json({ dev: true, users: 0, sent: 0, failed: 0 });
   res.json(await runReminders(appOrigin() || `${req.protocol}://${req.get('host')}`));
 });
 /* sao lưu toàn bộ dữ liệu (chỉ trưởng ban): tài khoản, công việc, ghi chú, báo cáo, bình luận, thông báo, tệp đính kèm */
 api.get('/backup/status', async (req, res) => {
-  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  if (!req.user.sysop) return res.status(403).json({ error: 'forbidden' });
   const m = await store.getDoc('meta/backup'); res.json({ at: m ? m.at : null });
 });
 api.get('/backup', async (req, res) => {
-  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  if (!req.user.sysop) return res.status(403).json({ error: 'forbidden' });
   const withFiles = req.query.files === '1', now = Date.now();
   const out = { app: 'BPC Flow', version: 1, exportedAt: new Date(now).toISOString(), users: await store.listUsers(), docs: (await store.listAllDocs()).filter(d => !d.path.startsWith('meta/')) };
   const assets = await store.listAssets();
@@ -327,7 +333,7 @@ api.get('/backup', async (req, res) => {
 });
 /* khôi phục từ tệp sao lưu (chỉ trưởng ban): GHI ĐÈ các mục trùng, KHÔNG xoá mục nào đang có */
 api.post('/restore', express.json({ limit: '300mb' }), async (req, res) => {
-  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  if (!req.user.sysop) return res.status(403).json({ error: 'forbidden' });
   const b = req.body;
   if (!b || b.app !== 'BPC Flow' || b.version !== 1 || !Array.isArray(b.users) || !Array.isArray(b.docs) || !Array.isArray(b.assets)) return res.status(400).json({ error: 'Tệp không phải bản sao lưu của BPC Flow' });
   const r = { users: 0, docs: 0, assets: 0, skipped: 0 }, parents = new Set();
@@ -336,7 +342,7 @@ api.post('/restore', express.json({ limit: '300mb' }), async (req, res) => {
     const id = String(u.id);
     await store.upsertUser({ id, name: u.name.slice(0, 200), username: typeof u.username === 'string' ? u.username.slice(0, 100) : null, photo: typeof u.photo === 'string' ? u.photo.slice(0, 500) : null, created_at: Number(u.created_at) || Date.now() }, true);
     const role = u.role === 'deputy' ? 'deputy' : 'member', cur = await store.getUser(id);
-    if (!isHeadUser(cur)) await store.setUser(id, { role, approved: !!u.approved, dept: FIELD_BY_ID[u.dept] ? u.dept : null });
+    if (!isHeadUser(cur) && !isAdminUser(cur)) await store.setUser(id, { role, approved: !!u.approved, dept: FIELD_BY_ID[u.dept] ? u.dept : null });
     r.users++;
   }
   for (const d of b.docs) {
@@ -356,15 +362,16 @@ api.get('/profiles', async (req, res) => {
   res.json(out);
 });
 api.get('/users', async (req, res) => {
-  if (!req.user.manager) return res.status(403).json({ error: 'forbidden' });
+  if (!req.user.manager && !req.user.admin) return res.status(403).json({ error: 'forbidden' });
   let us = await store.listUsers();
-  if (!req.user.head) us = us.filter(u => !isHeadUser(u));
-  res.json(us.map(u => ({ id: u.id, name: u.name, username: u.username, head: isHeadUser(u), role: isHeadUser(u) ? 'head' : u.role === 'deputy' ? 'deputy' : 'member', field: FIELD_BY_ID[u.dept] ? u.dept : null, approved: isHeadUser(u) || !!u.approved, created_at: u.created_at })));
+  if (!req.user.head) us = us.filter(u => !isHeadUser(u) && (req.user.admin || !isAdminUser(u)));
+  res.json(us.map(u => ({ id: u.id, name: u.name, username: u.username, head: isHeadUser(u), role: isHeadUser(u) ? 'head' : isAdminUser(u) ? 'admin' : u.role === 'deputy' ? 'deputy' : 'member', admin: isAdminUser(u), field: FIELD_BY_ID[u.dept] ? u.dept : null, approved: isHeadUser(u) || !!u.approved, created_at: u.created_at })));
 });
 api.post('/users/:id', express.json(), async (req, res) => {
-  if (!req.user.head) return res.status(403).json({ error: 'forbidden' });
+  if (!req.user.sysop) return res.status(403).json({ error: 'forbidden' });
   const u = await store.getUser(req.params.id); if (!u) return res.status(404).json({ error: 'not found' });
   if (isHeadUser(u)) return res.status(400).json({ error: 'Không thể thay đổi tài khoản trưởng ban' });
+  if (isAdminUser(u)) return res.status(400).json({ error: 'Tài khoản quản trị do biến ADMIN_IDS quy định; đổi trong Railway' });
   if (envDeputyField(u) && req.body && (req.body.action === 'setrole' || req.body.action === 'setfield' || req.body.action === 'revoke')) return res.status(400).json({ error: 'Phó phòng này do biến DEPUTY_IDS quy định; đổi trong Railway' });
   const a = req.body && req.body.action;
   if (a === 'approve') await store.setUser(u.id, { approved: true });
