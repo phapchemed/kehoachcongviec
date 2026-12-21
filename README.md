@@ -84,3 +84,5 @@ Biến `DEPUTY_IDS` (Railway → Variables): danh sách `ID:mảng` hoặc `@use
 ## Tài khoản quản trị hệ thống (ADMIN_IDS)
 
 Biến `ADMIN_IDS` (ID số hoặc `@username`, cách nhau dấu phẩy) khai báo tài khoản quản trị hệ thống, tách khỏi trưởng ban. Quản trị **được**: quản lý thành viên (duyệt/thu hồi, đặt phó phòng và mảng), sao lưu và khôi phục dữ liệu, gửi nhắc việc ngay. Quản trị **không**: xem hay sửa việc, ghi chú, báo cáo, bình luận của người khác; giao việc; đăng thông báo chung; đổi tài khoản trưởng ban. Tài khoản quản trị không hiện trong bảng thành viên của trưởng ban, và trưởng ban không đổi được vai trò của quản trị (chỉ sửa biến). Người quản trị vẫn có dữ liệu riêng như thành viên thường.
+
+Checklist: mỗi bước có thể đặt thời hạn riêng (`checklist[].due`). Bước muộn hơn hạn công việc được cảnh báo (viền cam, hộp cảnh báo, hỏi xác nhận khi lưu). Tin Telegram mỗi sáng nhắc cả bước quá hạn và sắp đến hạn (theo số ngày nhắc trước của công việc), ghi “bước của …”; tổng hợp việc quá hạn của trưởng ban và phó phòng chỉ tính công việc, không tính bước.

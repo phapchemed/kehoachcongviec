@@ -128,6 +128,7 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 .f .chk input[type=checkbox]{flex:none;width:auto}
 .f .chk input[type=date]{flex:none;width:auto}
 .f .chk input.late{border-color:var(--bad);color:var(--bad)}
+.f .chk input.after{border-color:var(--warn);color:var(--warn);background:#fff7e0}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222a38;color:#fff;padding:9px 16px;border-radius:10px;z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.on{opacity:1}
 @media(max-width:640px){.f{grid-template-columns:1fr}.task{grid-template-columns:24px 1fr}.task .side{grid-column:1/-1;flex-direction:row;align-items:center;flex-wrap:wrap}}
@@ -578,13 +579,16 @@ function openTask(id,presetOwner){
   $("#ov").classList.add("on");setTimeout(()=>$("#f_title").focus(),30);
 }
 function stepLate(c){return !c.done&&!!c.due&&c.due<today()}
+const taskDueNow=()=>{const e=$("#f_due");return e?e.value:(D&&D.due)||""};
+const stepAfter=c=>{const td=taskDueNow();return !!c.due&&!!td&&c.due>td};
 function syncChk(){
   document.querySelectorAll("[data-ci]").forEach(el=>{if(D.checklist[el.dataset.ci])D.checklist[el.dataset.ci].done=el.checked});
   document.querySelectorAll("[data-ct]").forEach(el=>{if(D.checklist[el.dataset.ct])D.checklist[el.dataset.ct].t=el.value});
   document.querySelectorAll("[data-cd]").forEach(el=>{if(D.checklist[el.dataset.cd])D.checklist[el.dataset.cd].due=el.value||""});
 }
 function drawChk(){
-  $("#chk").innerHTML=D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><input type="date" data-cd="${i}" value="${esc(c.due||"")}" title="Thời hạn của bước" class="${stepLate(c)?"late":""}"><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
+  const nAfter=D.checklist.filter(c=>stepAfter(c)).length;
+  $("#chk").innerHTML=(nAfter?`<div class="alert warn" style="margin-bottom:6px">⚠ ${nAfter} bước có hạn muộn hơn hạn công việc (${esc(fdate(taskDueNow()))}). Hãy sửa hạn bước hoặc hạn công việc.</div>`:"")+D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><input type="date" data-cd="${i}" value="${esc(c.due||"")}" title="Thời hạn của bước" class="${stepAfter(c)?"after":stepLate(c)?"late":""}" ${stepAfter(c)?`title="Hạn của bước muộn hơn hạn công việc (${esc(fdate(taskDueNow()))})"`:""}><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
 }
 function drawAtts(){
   $("#atts").innerHTML=D.attachments.map((a,i)=>`<div class="att">📎 <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a><span class="mut" style="font-size:13px">${a.size?fsize(a.size):"liên kết"}</span><button class="btn sm danger" data-act="attdel" data-i="${i}" type="button">✕</button></div>`).join("")||`<div class="mut" style="font-size:14px">Chưa có tài liệu.</div>`;
@@ -619,6 +623,7 @@ async function saveTask(){
   readForm();
   if(isLocked(D)){const o0=find(D.id);if(o0)["title","category","due","priority","month","important"].forEach(k=>{D[k]=o0[k]})}
   if(!D.title){toast("Vui lòng nhập tên công việc");$("#f_title").focus();return}
+  { const n=D.checklist.filter(stepAfter).length; if(n&&!confirm("Có "+n+" bước có hạn muộn hơn hạn công việc ("+fdate(D.due)+"). Vẫn lưu?"))return; }
   if(!D.category){toast("Vui lòng chọn nhóm việc (Doanh nghiệp / Y tế / Tranh chấp…)");$("#f_cat").focus();return}
   const old=S.tasks.find(x=>x.id===D.id);const st=D.status;D.status=old?old.status:"todo";
   if(old)D.doneAt=old.doneAt||null;
@@ -732,6 +737,7 @@ document.addEventListener("click",async e=>{
 });
 document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset&&el.dataset.act;
+  if(D&&(el.id==="f_due"||(el.dataset&&el.dataset.cd!==undefined))){syncChk();drawChk();return}
   if(a==="setst"){const t=find(el.dataset.id);if(t){const c=clean(t);applyStatus(c,el.value);save("tasks",c)}}
   else if(a==="who"){U.who=el.value;render()}
   else if(a==="fs"){U.fs=el.value;render()}else if(a==="fa"){U.fa=el.value;render()}else if(a==="fc"){U.fc=el.value;render()}

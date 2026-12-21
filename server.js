@@ -161,11 +161,18 @@ async function collectReminders(today) {
   for (const u of users) {
     const over = [], soon = [];
     for (const { data: t } of await store.listCol('members/' + u.id + '/tasks')) {
-      if (!t || t.status === 'done' || t.carried || !t.due) continue;
+      if (!t || t.status === 'done' || t.carried) continue;
       if (t.snooze && t.snooze > today) continue;
-      const d = dayDiff(t.due, today), lead = t.remindDays == null ? 3 : Number(t.remindDays) || 0;
-      const it = { title: t.title || '(không tên)', due: t.due, d, imp: !!t.important, cat: t.category };
-      if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
+      const lead = t.remindDays == null ? 3 : Number(t.remindDays) || 0;
+      if (t.due) {
+        const d = dayDiff(t.due, today), it = { title: t.title || '(không tên)', due: t.due, d, imp: !!t.important, cat: t.category };
+        if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
+      }
+      for (const c of Array.isArray(t.checklist) ? t.checklist : []) {        // bước có thời hạn riêng trong checklist
+        if (!c || c.done || !c.t || !/^\d{4}-\d{2}-\d{2}$/.test(c.due || '')) continue;
+        const d = dayDiff(c.due, today), it = { title: String(c.t).slice(0, 200), step: true, parent: t.title || '(không tên)', due: c.due, d, imp: !!t.important, cat: t.category };
+        if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
+      }
     }
     over.sort((a, b) => a.d - b.d); soon.sort((a, b) => a.d - b.d);
     out.push({ user: u, over, soon });
@@ -173,7 +180,7 @@ async function collectReminders(today) {
   return out;
 }
 const MAXL = 25;
-const line = (it, who) => `• ${it.imp ? '★ ' : ''}${h(it.title)}${who ? ' <i>(' + h(who) + ')</i>' : ''} – hạn ${fdate(it.due)}${it.d < 0 ? ', quá ' + (-it.d) + ' ngày' : it.d === 0 ? ', <b>hôm nay</b>' : ', còn ' + it.d + ' ngày'}`;
+const line = (it, who) => `• ${it.imp ? '★ ' : ''}${it.step ? '☑ ' : ''}${h(it.title)}${it.step ? ' <i>(bước của “' + h(it.parent) + '”)</i>' : ''}${who ? ' <i>(' + h(who) + ')</i>' : ''} – hạn ${fdate(it.due)}${it.d < 0 ? ', quá ' + (-it.d) + ' ngày' : it.d === 0 ? ', <b>hôm nay</b>' : ', còn ' + it.d + ' ngày'}`;
 function digest(today, over, soon, origin) {
   const L = [`⏰ <b>BPC Flow – Nhắc việc ${fdateY(today)}</b>`];
   const block = (title, arr) => { if (!arr.length) return; L.push('', `${title} (${arr.length}):`); arr.slice(0, MAXL).forEach(i => L.push(line(i))); if (arr.length > MAXL) L.push(`… và ${arr.length - MAXL} việc khác`); };
@@ -184,7 +191,7 @@ async function runReminders(origin) {
   const today = vnDate(), data = await collectReminders(today), res = { date: today, users: 0, sent: 0, failed: 0 };
   const team = [];
   for (const { user, over, soon } of data) {
-    over.forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
+    over.filter(i => !i.step).forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
     if (!over.length && !soon.length) continue;
     res.users++; (await tgSend(user.id, digest(today, over, soon, origin))) ? res.sent++ : res.failed++; await sleep(60);
   }
