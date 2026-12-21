@@ -191,7 +191,7 @@ async function runReminders(origin) {
   const today = vnDate(), data = await collectReminders(today), res = { date: today, users: 0, sent: 0, failed: 0 };
   const team = [];
   for (const { user, over, soon } of data) {
-    over.filter(i => !i.step).forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
+    over.forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
     if (!over.length && !soon.length) continue;
     res.users++; (await tgSend(user.id, digest(today, over, soon, origin))) ? res.sent++ : res.failed++; await sleep(60);
   }

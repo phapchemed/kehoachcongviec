@@ -128,6 +128,7 @@ pre.rep{white-space:pre-wrap;background:var(--soft);border-radius:8px;padding:12
 .f .chk input[type=checkbox]{flex:none;width:auto}
 .f .chk input[type=date]{flex:none;width:auto}
 .f .chk input.late{border-color:var(--bad);color:var(--bad)}
+.f .chk input.need{border-color:var(--bad);background:#fdecef}
 .f .chk input.after{border-color:var(--warn);color:var(--warn);background:#fff7e0}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#222a38;color:#fff;padding:9px 16px;border-radius:10px;z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw}
 .toast.on{opacity:1}
@@ -557,7 +558,7 @@ function openTask(id,presetOwner){
    <label class="w">Ghi chú / nội dung xử lý<textarea id="f_note" rows="3">${esc(D.note)}</textarea></label>
    ${(()=>{const r=needsExplain(D);return r||hasEx(D)?exField(D,r):""})()}
    <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
-     <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><input type="date" id="chk_due" title="Thời hạn của bước (không bắt buộc)" style="width:auto;flex:none"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
+     <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><input type="date" id="chk_due" title="Thời hạn của bước (bắt buộc)" style="width:auto;flex:none"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
    <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Tài liệu đính kèm</div><div id="atts"></div>
      <div class="row" style="margin-top:6px">${ASSETS?`<input type="file" id="f_file" multiple style="flex:1">`:`<span class="mut" style="flex:1;font-size:14px">Tải tệp lên chưa khả dụng ở chế độ này – dùng liên kết tài liệu bên dưới.</span>`}</div>
      <div class="row" style="margin-top:6px"><input id="l_name" placeholder="Tên tài liệu" style="flex:1;min-width:120px"><input id="l_url" placeholder="https://… (liên kết Drive/SharePoint…)" style="flex:2;min-width:180px"><button class="btn sm" data-act="linkadd" type="button">+ Thêm liên kết</button></div>
@@ -588,12 +589,12 @@ function syncChk(){
 }
 function drawChk(){
   const nAfter=D.checklist.filter(c=>stepAfter(c)).length;
-  $("#chk").innerHTML=(nAfter?`<div class="alert warn" style="margin-bottom:6px">⚠ ${nAfter} bước có hạn muộn hơn hạn công việc (${esc(fdate(taskDueNow()))}). Hãy sửa hạn bước hoặc hạn công việc.</div>`:"")+D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><input type="date" data-cd="${i}" value="${esc(c.due||"")}" title="Thời hạn của bước" class="${stepAfter(c)?"after":stepLate(c)?"late":""}" ${stepAfter(c)?`title="Hạn của bước muộn hơn hạn công việc (${esc(fdate(taskDueNow()))})"`:""}><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
+  $("#chk").innerHTML=(nAfter?`<div class="alert warn" style="margin-bottom:6px">⚠ ${nAfter} bước có hạn muộn hơn hạn công việc (${esc(fdate(taskDueNow()))}). Hãy sửa hạn bước hoặc hạn công việc.</div>`:"")+D.checklist.map((c,i)=>`<div class="chk"><input type="checkbox" data-ci="${i}" ${c.done?"checked":""}><input type="text" data-ct="${i}" value="${esc(c.t)}"><input type="date" data-cd="${i}" value="${esc(c.due||"")}" title="Thời hạn của bước" class="${!c.due?"need":stepAfter(c)?"after":stepLate(c)?"late":""}" ${stepAfter(c)?`title="Hạn của bước muộn hơn hạn công việc (${esc(fdate(taskDueNow()))})"`:""}><button class="btn sm danger" data-act="chkdel" data-i="${i}" type="button">✕</button></div>`).join("");
 }
 function drawAtts(){
   $("#atts").innerHTML=D.attachments.map((a,i)=>`<div class="att">📎 <a href="${esc(safeUrl(a.url))}" target="_blank" rel="noopener">${esc(a.name)}</a><span class="mut" style="font-size:13px">${a.size?fsize(a.size):"liên kết"}</span><button class="btn sm danger" data-act="attdel" data-i="${i}" type="button">✕</button></div>`).join("")||`<div class="mut" style="font-size:14px">Chưa có tài liệu.</div>`;
 }
-function addChk(){const el=$("#chk_new");const v=el.value.trim();if(!v)return;syncChk();const dd=$("#chk_due");D.checklist.push({t:v,done:false,due:dd?dd.value:""});el.value="";if(dd)dd.value="";drawChk()}
+function addChk(){const el=$("#chk_new");const v=el.value.trim();if(!v)return;const dd=$("#chk_due");if(dd&&!dd.value){toast("Mỗi bước phải có thời hạn: hãy chọn ngày");dd.focus();return}syncChk();D.checklist.push({t:v,done:false,due:dd?dd.value:""});el.value="";if(dd)dd.value="";drawChk()}
 async function uploadFiles(e){
   const files=[...e.target.files];if(!files.length||!ASSETS)return;const msg=$("#upmsg");
   for(const f of files){
@@ -623,6 +624,7 @@ async function saveTask(){
   readForm();
   if(isLocked(D)){const o0=find(D.id);if(o0)["title","category","due","priority","month","important"].forEach(k=>{D[k]=o0[k]})}
   if(!D.title){toast("Vui lòng nhập tên công việc");$("#f_title").focus();return}
+  { const miss=D.checklist.filter(c=>!c.due);if(miss.length){drawChk();toast("Mỗi bước trong checklist phải có thời hạn ("+miss.length+" bước còn thiếu)");const e=document.querySelector("#chk input.need");if(e)e.focus();return} }
   { const n=D.checklist.filter(stepAfter).length; if(n&&!confirm("Có "+n+" bước có hạn muộn hơn hạn công việc ("+fdate(D.due)+"). Vẫn lưu?"))return; }
   if(!D.category){toast("Vui lòng chọn nhóm việc (Doanh nghiệp / Y tế / Tranh chấp…)");$("#f_cat").focus();return}
   const old=S.tasks.find(x=>x.id===D.id);const st=D.status;D.status=old?old.status:"todo";
