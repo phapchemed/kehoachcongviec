@@ -83,7 +83,7 @@ async function canAccess(u, p, write) {
   if (s.length === 1) return u.manager;         // danh sách thành viên: trưởng ban, phó phòng
   if (s[2] === 'comments') return write ? !!(u.head || u.deputy) : (u.id === s[1] || u.head || !!u.deputy);   // bình luận: chủ việc chỉ đọc; trưởng ban, phó phòng đọc và viết
   if (u.id === s[1]) return true;               // dữ liệu của chính mình: đọc và ghi
-  if (u.admin) return !!write && s[2] === 'tasks' && s.length === 4;   // quản trị (thư ký): chỉ ghi việc giao thay, không đọc dữ liệu người khác
+  if (u.admin) return s[2] === 'tasks' && s.length === 4;   // quản trị (thư ký): chỉ đụng tới việc do chính mình tạo (kiểm tra thêm ở assignOk và /doc), không đọc ghi chú, báo cáo, bình luận
   // dữ liệu của người khác: ghi chú và báo cáo chỉ xem (trưởng ban, phó phòng đều không sửa); công việc: trưởng ban toàn bộ, phó phòng theo mảng
   if (s[2] === 'notes' || s[2] === 'reports') return !write && (u.head || u.deputy);
   if (u.head) return true;
@@ -297,7 +297,7 @@ api.get('/col', async (req, res) => {
   if (isOthersTask(req.user, p) || isOthersCm(req.user, p)) docs = docs.filter(d => d.data && d.data.category === req.user.field);   // chỉ việc thuộc mảng của mình
   res.json({ docs });
 });
-api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, false)) || !(await commentOk(req.user, p, false))) return res.status(403).json({ error: 'forbidden' }); const d = await store.getDoc(p); res.json({ exists: d !== null, data: d }); });
+api.get('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, false)) || !(await commentOk(req.user, p, false))) return res.status(403).json({ error: 'forbidden' }); const d = await store.getDoc(p); if (req.user.admin && p.split('/')[1] !== req.user.id && (!d || d.createdBy !== req.user.id)) return res.status(403).json({ error: 'forbidden' }); res.json({ exists: d !== null, data: d }); });
 api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = await pathOk(req, res, false); if (!p) return;
   if (!(await fieldOk(req.user, p, true, req.body)) || !(await assignOk(req.user, p, true, req.body)) || !(await commentOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });

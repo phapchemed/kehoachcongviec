@@ -229,7 +229,10 @@ let ISHEAD=false,CANPOST=false,ADMIN=false,ASG=null;
 const FCODE={"Doanh nghiệp":"dn","Y tế":"yt"};const fcode=n=>FCODE[n]||"tc";
 const myRoleCode=()=>ROLE==="head"?"head":ROLE==="deputy"?fcode(DEPT):"";
 const ASGL={head:"Trưởng ban giao",dn:"PP Doanh nghiệp giao",yt:"PP Y tế giao",tc:"PP Tranh chấp giao"};
-const BBD={};
+const BBD={},BBT={};let BBL=null;
+function bbLoad(id){if(!DB||!id||(BBT[id]&&BBT[id].busy))return;const old=BBT[id];BBT[id]={...(old||{}),busy:true,at:Date.now()};
+  const row=Object.values(BBD).flat().find(r=>r.taskId===id)||S.announcements.flatMap(a=>a.rows||[]).find(r=>r.taskId===id);if(!row){return}
+  DB.doc("members/"+row.owner+"/tasks/"+id).get().then(d=>{BBT[id]={t:d.exists?d.data():null,gone:!d.exists,at:Date.now()};clearTimeout(BBL);BBL=setTimeout(render,150)}).catch(()=>{BBT[id]={t:null,at:Date.now()}})}
 const roleName=()=>ROLE==="head"?"Trưởng ban":ROLE==="deputy"?"Phó phòng "+DEPT:"Thành viên";
 const sc=()=>!HEAD?ME:(U.who==="me"?ME:U.who);          // "all" = cả ban (chỉ trưởng ban)
 const inScope=o=>!HEAD||U.who==="all"||o===sc();
@@ -328,7 +331,7 @@ function giverSel(r){
 function bbPanel(a){
   const rows=bbRows(a),dr=rows.some(r=>r.st==="draft");const ed=CANPOST&&dr;
   const ownerName=r=>r.ownerName||wn(r.owner);
-  const stOf=r=>{if(r.st==="draft")return`<span class="tag med">Nháp</span>`;const t=S.tasks.find(x=>x.id===r.taskId);return`<span class="tag ${t&&t.status==="done"?"done":"doing"}">${t?(t.status==="done"?"Hoàn thành":t.seen?"Đã nhận":"Đã giao · chờ nhận"):"Đã giao"}</span>`};
+  const stOf=r=>{if(r.st==="draft")return`<span class="tag med">Nháp</span>`;const e=BBT[r.taskId];if(ADMIN&&(!e||Date.now()-e.at>30000))bbLoad(r.taskId);const t=S.tasks.find(x=>x.id===r.taskId)||(e&&e.t);if(e&&e.gone&&!t)return`<span class="tag">Đã xoá</span>`;return`<span class="tag ${t&&t.status==="done"?"done":"doing"}">${t?(t.status==="done"?"Hoàn thành":t.seen?"Đã nhận":"Đã giao · chờ nhận"):"Đã giao"}</span>`};
   const gname=r=>{const g=r.by&&asgGivers().find(x=>x.id===r.by);return`<span class="tag asg asg-${r.byCode||"x"}">${ASGL[r.byCode]||esc(r.byName||"Đã giao")}</span>`};
   let h=`<div style="margin-top:8px">`;
   if(ed)h+=`<div class="note" style="display:block">Dòng <b>nháp</b> chưa ai nhận được. Soạn xong bấm “Giao việc”: hệ thống tạo công việc (có màu theo người giao), đính kèm biên bản và nhắn Telegram cho từng người.${ADMIN?" Thư ký chọn <b>người giao thay</b> cho từng dòng; việc phó phòng chỉ giao được trong đúng mảng của họ.":" Việc sẽ được ghi là do bạn giao."} Không cần ai duyệt.</div>`;
