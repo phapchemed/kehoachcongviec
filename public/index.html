@@ -973,7 +973,7 @@ function teamPlanCard(){
   <div class="card" style="margin-bottom:12px"><h3>⚠ Việc quá hạn cần chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>'}</div>`}
 /* ----- đổi hạn: cộng dồn từ hạn gốc, quá 7 ngày phải trưởng ban duyệt ----- */
 const apiErr=e=>{try{return JSON.parse(e.message).error||e.message}catch(x){return e&&e.message||"Lỗi"}};
-const shiftBtn=t=>(HASAPI&&mode==="db"&&t.owner===ME&&!ADMIN&&ROLE!=="head"&&t.status!=="done"&&!t.shiftPend&&t.due)?`<button class="btn sm" data-act="shift" data-id="${t.id}">⏪ Đổi hạn</button>`:"";
+const shiftBtn=t=>(HASAPI&&mode==="db"&&t.owner===ME&&ROLE!=="head"&&t.status!=="done"&&!t.shiftPend&&t.due)?`<button class="btn sm" data-act="shift" data-id="${t.id}">⏪ Đổi hạn</button>`:"";
 const shiftTag=t=>{let h="";if(t.due0&&t.due>t.due0)h+=`<span class="tag" title="Hạn gốc ${fdate(t.due0)}">⏪ đã lùi ${dayDiff(t.due,t.due0)} ngày (hạn gốc ${fdate(t.due0)})</span>`;if(t.shiftPend)h+=`<span class="tag med">⏳ Chờ trưởng ban duyệt lùi đến ${fdate(t.shiftPend.to)}</span>`;return h};
 const pendList=()=>S.tasks.filter(t=>t.shiftPend);
 const pendCount=()=>ROLE==="head"?pendList().length:0;
@@ -995,7 +995,7 @@ function fyiCard(){const lim=Date.now()-14*864e5;const l=S.tasks.filter(t=>t.own
   return`<div class="card" style="margin-bottom:12px"><h3>🔔 Lùi hạn trong mảng ${esc(DEPT)} (chỉ thông báo)</h3><div class="mut" style="font-size:14px;margin-bottom:6px">Chỉ trưởng ban duyệt lùi hạn quá 7 ngày. Bạn nhận thông báo để theo dõi. Hiển thị các lần lùi trong 14 ngày gần đây.</div>${l.length?l.map(t=>`<div class="note"><div class="tx"><b>${esc(t.title)}</b> <span class="tag">${esc(wn(t.owner))}</span><div class="mut" style="font-size:14px">${t.shiftPend?`Xin lùi đến ${fdate(t.shiftPend.to)} · `:`Hạn hiện tại ${fdate(t.due)} · `}hạn gốc ${fdate(t.due0||t.due)}</div></div>${t.shiftPend?'<span class="tag med">chờ trưởng ban duyệt</span>':'<span class="tag done">đã cập nhật</span>'}</div>`).join(""):'<div class="mut">Chưa có.</div>'}</div>`}
 /* ----- Tổng kết: kế hoạch ngày, việc phát sinh, số lần lùi hạn ----- */
 function planStatsCard(){
-  if(ADMIN||mode!=="db"||!HASAPI)return"";const m=U.month;
+  if(mode!=="db"||!HASAPI)return"";const m=U.month;
   const list=ROLE==="member"?[ME]:owners().filter(o=>!(ROLE==="head"&&o===ME));
   const see=o=>ROLE==="head"||o===ME;
   const rows=list.map(o=>{const docs=Object.entries(S.plans[o]||{}).filter(([d])=>d.slice(0,7)===m).map(x=>x[1]);
@@ -1027,8 +1027,8 @@ function vToday(){
   if(mode!=="db"||!HASAPI)return h+`<div class="alert info">Kế hoạch ngày cần đăng nhập trên trang web chính của Ban.</div>`+kpiRow();
   if(ROLE==="head")h+=approvalCard();
   if(ROLE==="deputy")h+=fyiCard();
-  if(ADMIN)h+=`<div class="alert info">Bạn là thư ký (quản trị): đăng thông báo, đăng biên bản và giao việc thay trưởng ban hoặc phó phòng ở tab <b>Bảng tin</b>.</div>`;
-  else if(HEAD&&U.who==="all")h+=teamPlanCard();
+  if(ADMIN)h+=`<div class="alert info">Bạn là thư ký: khai báo công việc như thành viên; thêm quyền đăng thông báo, biên bản họp và giao việc thay trưởng ban hoặc phó phòng ở tab <b>Bảng tin</b>.</div>`;
+  if(HEAD&&U.who==="all")h+=teamPlanCard();
   else h+=planCard(sc(),sc()!==ME);
   return h+kpiRow()}
 /* ----- thao tác của giao diện ----- */

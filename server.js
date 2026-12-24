@@ -244,7 +244,7 @@ async function remindTick() {
 }
 /* ---------- kế hoạch ngày: nhắc lúc 17:00, tự chốt bản nháp lúc 17:30 ---------- */
 const vnMinutes = () => { const n = vnNow(); return n.getUTCHours() * 60 + n.getUTCMinutes(); };
-const planUsers = async () => (await store.listUsers()).filter(u => u.approved && !isHeadUser(u) && !isAdminUser(u));   // người phải khai báo: thành viên, phó phòng
+const planUsers = async () => (await store.listUsers()).filter(u => u.approved && !isHeadUser(u));   // người phải khai báo: thành viên, phó phòng, thư ký
 const nextWorkDay = today => new Date(today + 'T00:00:00Z').getUTCDay() === 0 ? null : plan.nextWorkDay(today);   // Chủ nhật không nhắc, không chốt; thứ Bảy khai báo cho thứ Hai
 // thứ Sáu: nếu người đó đánh dấu nghỉ thứ Bảy (plans/<thứ Bảy>.off) thì khai báo cho thứ Hai
 async function nextFor(uid, today) {
@@ -350,7 +350,7 @@ api.get('/col', async (req, res) => {
   let docs = await store.listCol(p);
   if (p === 'members') {            // không liệt kê tài khoản quản trị; phó phòng chỉ thấy thành viên đã duyệt (không gồm trưởng ban)
     const us = new Map((await store.listUsers()).map(x => [x.id, x]));
-    docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && !isAdminUser(t) && (req.user.head || (!isHeadUser(t) && t.approved))); });
+    docs = docs.filter(d => { const t = us.get(d.id); return d.id === req.user.id || (t && (req.user.head || (!isHeadUser(t) && t.approved))); });
   }
   if (isOthersTask(req.user, p) || isOthersCm(req.user, p)) docs = docs.filter(d => d.data && d.data.category === req.user.field);   // chỉ việc thuộc mảng của mình
   res.json({ docs });
@@ -401,7 +401,7 @@ async function notifyDeputies(category, text, exceptId) {          // phó phòn
 }
 const taskTitle = t => h(String(t.title || '').slice(0, 200));
 api.post('/shift', express.json(), async (req, res) => {
-  const u = req.user; if (u.admin || u.head) return res.status(403).json({ error: 'forbidden' });
+  const u = req.user; if (u.head) return res.status(403).json({ error: 'forbidden' });
   const b = req.body || {}, days = Math.floor(Number(b.days)), why = String(b.why || '').trim().slice(0, 500);
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(b.taskId || '')) || !(days >= 1 && days <= 60)) return res.status(400).json({ error: 'Số ngày không hợp lệ' });
   if (!why) return res.status(400).json({ error: 'Hãy nhập lý do' });
@@ -500,7 +500,7 @@ api.get('/profiles', async (req, res) => {
 });
 api.get('/assignables', async (req, res) => {        // danh sách người nhận việc và người được giao thay (trưởng ban, phó phòng, thư ký)
   if (!req.user.manager && !req.user.admin) return res.status(403).json({ error: 'forbidden' });
-  const us = (await store.listUsers()).filter(u => !isAdminUser(u) && (isHeadUser(u) || u.approved));
+  const us = (await store.listUsers()).filter(u => isHeadUser(u) || u.approved);
   res.json({
     members: us.filter(u => !isHeadUser(u)).map(u => ({ id: u.id, name: u.name })),
     givers: us.filter(u => isHeadUser(u) || (u.role === 'deputy' && FIELD_BY_ID[u.dept])).map(u => ({ id: u.id, name: u.name, role: isHeadUser(u) ? 'head' : 'deputy', dept: isHeadUser(u) ? null : u.dept, field: isHeadUser(u) ? null : FIELD_BY_ID[u.dept] }))
