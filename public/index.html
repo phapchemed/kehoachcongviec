@@ -158,7 +158,6 @@ input:disabled,select:disabled,textarea:disabled{opacity:1;color:var(--ink);-web
     <div class="mnav"><button class="btn" data-act="mprev" aria-label="Tháng trước">‹</button><b id="mlabel"></b><button class="btn" data-act="mnext" aria-label="Tháng sau">›</button><button class="btn sm" data-act="mnow">Tháng này</button></div>
     <span class="spacer"></span>
     <div id="modesw" style="display:none"></div>
-    <button class="btn" id="undobtn" data-act="undo" style="display:none;color:#8a5a00;border-color:#e0a100;background:#fff8e1"></button>
     <select id="who" data-act="who" style="display:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 8px" aria-label="Xem dữ liệu của"></select>
     <button class="btn pri" data-act="new">+ Thêm công việc</button>
   </header>
@@ -1011,9 +1010,8 @@ function planStatsCard(){
   <div class="card"><h3>Số lần lùi hạn</h3><table class="t"><tr><th>Thành viên</th><th>Số lần</th><th>Tổng ngày</th><th>&gt; 7 ngày</th><th>Duyệt</th><th>Từ chối</th></tr>${rows.map(r=>`<tr><td>${esc(wn(r.o))}</td><td><b>${r.sh.n}</b></td><td>${r.sh.d}</td><td>${r.sh.o7}</td><td>${r.sh.ok}</td><td>${r.sh.no}</td></tr>`).join("")}</table></div></div>`}
 /* ----- hoàn tác (một chức năng chung) ----- */
 const UNDO={fn:null,h:null};
-function utoast(msg,fn){UNDO.fn=fn;const t=$("#utoast");t.innerHTML=esc(msg)+' <button class="btn sm" data-act="undo" style="margin-left:10px;color:#222">↩ Hoàn tác</button>';t.classList.add("on");clearTimeout(UNDO.h);UNDO.h=setTimeout(undoDone,15000);
-  const b=$("#undobtn");if(b){b.style.display="";b.textContent="↩ Hoàn tác: "+(msg.length>46?msg.slice(0,46)+"…":msg)}}
-function undoDone(){UNDO.fn=null;$("#utoast").classList.remove("on");const b=$("#undobtn");if(b)b.style.display="none"}
+function utoast(msg,fn){UNDO.fn=fn;const t=$("#utoast");t.innerHTML=esc(msg)+' <button class="btn sm" data-act="undo" style="margin-left:10px;color:#222">↩ Hoàn tác</button>';t.classList.add("on");clearTimeout(UNDO.h);UNDO.h=setTimeout(undoDone,5000)}
+function undoDone(){UNDO.fn=null;$("#utoast").classList.remove("on")}
 let REMCLOSED=false;
 function remindBlock(){const n=allReminders().length;return`<details class="card" style="margin-bottom:12px" ${REMCLOSED?"":"open"} ontoggle="REMCLOSED=!this.open"><summary style="cursor:pointer;font-weight:600;font-size:17px">⏰ Nhắc việc (${n}) <span class="mut" style="font-weight:400;font-size:14px">· quá hạn, đến hạn và sắp đến hạn trong 3 ngày</span></summary><div style="margin-top:10px">${remindCards()}</div></details>`}
 function prioCard(){const imp=monthTasks(U.month).filter(t=>t.important&&t.status!=="done");return imp.length?`<div class="card" style="margin-bottom:12px"><h3>★ Công việc ưu tiên chưa hoàn thành – ${mLabel(U.month)}</h3>${imp.sort(sortTasks).map(t=>taskCard(t)).join("")}</div>`:""}
