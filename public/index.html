@@ -819,7 +819,7 @@ document.addEventListener("click",async e=>{
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
     case"stepdone":{const t=find(id);const i=+el.dataset.i;if(t&&t.checklist&&t.checklist[i]){const prev=clean(t),c=clean(t);c.checklist[i].done=true;save("tasks",c);utoast("Đã hoàn thành bước “"+t.checklist[i].t+"”",()=>save("tasks",prev))}break}
     case"finish":{const t=find(id);if(t){const prev=clean(t),c=clean(t);applyStatus(c,"done");save("tasks",c);utoast("Đã hoàn thành “"+t.title+"”",()=>save("tasks",prev))}break}
-    case"pdone":case"pdel":case"padd":case"pfree":case"paddt":case"xadd":case"psend":case"asx":await actPlan(a,id,el);break;
+    case"pdone":case"pdel":case"padd":case"pfree":case"paddt":case"xadd":case"psend":case"asx":case"satoff":await actPlan(a,id,el);break;
     case"pwho":U.who=id;render();break;
     case"shift":openShift(id);break;
     case"shiftgo":await shiftGo(id);break;
@@ -888,7 +888,7 @@ async function resolveNames(){
 /* ============ Kế hoạch ngày, đổi hạn, hoàn tác (chèn vào index.html bởi build_real.py) ============ */
 const HASAPI=!!window.PHAPCHE_TG;                       // chỉ chạy đủ tính năng khi có máy chủ riêng (Railway)
 const addD=(x,n)=>{const d=new Date(x+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
-const tom=()=>{const n=addD(today(),1);return new Date(n+"T12:00:00").getDay()===0?addD(n,1):n};   // thứ Sáu → thứ Bảy, thứ Bảy → thứ Hai
+const tom=o=>{const n=addD(today(),1),d=new Date(n+"T12:00:00").getDay();return d===0?addD(n,1):(d===6&&((S.plans[o||ME]||{})[n]||{}).off)?addD(n,2):n};   // thứ Sáu → thứ Bảy, thứ Bảy → thứ Hai
 S.plans={};
 const SHIFT_MAX=7;
 /* ----- tài liệu kế hoạch ngày: members/<uid>/plans/<yyyy-mm-dd> ----- */
@@ -912,24 +912,26 @@ function todayItems(o){const T0=today(),p=planOf(o,T0),seen=new Set(),out=[];
     (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&c.due&&c.due<=T0&&!seen.has(c.t)){seen.add(c.t);out.push({kind:"s",id:t.id,si:i,t:c.t,parent:t.title,late:c.due<T0,due:c.due})}})});
   return out}
 function tomorrowItems(o){
-  const p=planOf(o,tom());
+  const p=planOf(o,tom(o));
   if(p.locked)return p.items.map(x=>({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,parent:(taskOf(x.ref)||{}).title}));
   const seen=new Set(p.items.map(x=>x.t)),out=[];
   todayItems(o).filter(x=>!x.done).forEach(x=>{const key="c:"+x.kind+x.id+(x.si!=null?":"+x.si:"");if(!p.removed.includes(key)&&!seen.has(x.t)){seen.add(x.t);out.push({key,id:x.kind==="m"?x.id:null,t:x.t,ref:x.ref||(x.kind!=="m"?x.id:null),carry:true,step:x.kind==="s"||!!x.step,parent:x.parent})}});
-  dueItems(o,tom(),today()).forEach(x=>{if(!p.removed.includes(x.key)&&!seen.has(x.t)){seen.add(x.t);out.push(Object.assign({auto:true},x))}});
+  dueItems(o,tom(o),today()).forEach(x=>{if(!p.removed.includes(x.key)&&!seen.has(x.t)){seen.add(x.t);out.push(Object.assign({auto:true},x))}});
   p.items.forEach(x=>out.push({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,parent:(taskOf(x.ref)||{}).title}));
   return out}
 const lockedNow=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()>=1050};   // 17:30
-const locked=o=>lockedNow()||!!planOf(o||ME,tom()).locked;
+const locked=o=>lockedNow()||!!planOf(o||ME,tom(o)).locked;
 const asxN=(o,m)=>S.tasks.filter(t=>t.owner===o&&t.assignedBy&&t.asX&&(!m||t.month===m)).length;
-function deadline(o){const p=planOf(o,tom());const dow=new Date(today()+"T12:00:00").getDay();
-  if(p.declared)return`<div class="alert" style="border-left-color:var(--ok)">✓ Đã khai báo kế hoạch ${fdate(tom())}${locked(o)?" (đã chốt lúc 17:30)":". Bạn còn sửa được đến 17:30."}</div>`;
-  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(tom())}</b>${dow===5?" (thứ Sáu khai cho thứ Bảy)":dow===6?" (thứ Bảy khai cho thứ Hai)":""} trước <b>17:30</b>. Bản nháp đã điền sẵn từ các việc có lịch, bạn kiểm tra, bổ sung rồi bấm “Gửi kế hoạch”. Bot nhắc lúc 17:00.</div>`;
-  return`<div class="alert info">🔒 Đã quá 17:30: bản nháp được <b>tự chốt</b> làm kế hoạch ${fdate(tom())}. Sáng mai bạn vẫn bổ sung được ở mục “Việc hôm nay”.</div>`}
+function deadline(o){const T=tom(o),p=planOf(o,T);const dow=new Date(today()+"T12:00:00").getDay();
+  const sat=addD(today(),1),off=dow===5&&!!planOf(o,sat).off;
+  const satBox=dow===5&&!lockedNow()?`<div class="row" style="margin-top:8px"><b>Thứ Bảy (${fdate(sat)}) bạn:</b><button class="btn sm ${off?"":"pri"}" data-act="satoff" data-v="work">Có đi làm</button><button class="btn sm ${off?"pri":""}" data-act="satoff" data-v="off">Nghỉ</button><span class="mut" style="font-size:14px">${off?"Nghỉ thứ Bảy: hôm nay khai kế hoạch cho thứ Hai.":"Đi làm thứ Bảy: hôm nay khai kế hoạch cho thứ Bảy."}</span></div>`:"";
+  if(p.declared)return`<div class="alert" style="border-left-color:var(--ok)">✓ Đã khai báo kế hoạch ${fdate(T)}${locked(o)?" (đã chốt lúc 17:30)":". Bạn còn sửa được đến 17:30."}${satBox}</div>`;
+  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(T)}</b>${dow===5?(off?" (thứ Sáu nghỉ thứ Bảy nên khai cho thứ Hai)":" (thứ Sáu khai cho thứ Bảy)"):dow===6?" (thứ Bảy khai cho thứ Hai)":""} trước <b>17:30</b>. Bản nháp đã điền sẵn từ các việc có lịch, bạn kiểm tra, bổ sung rồi bấm “Gửi kế hoạch”. Bot nhắc lúc 17:00.${satBox}</div>`;
+  return`<div class="alert info">🔒 Đã quá 17:30: bản nháp được <b>tự chốt</b> làm kế hoạch ${fdate(T)}. Sáng mai bạn vẫn bổ sung được ở mục “Việc hôm nay”.</div>`}
 const asgTag=ref=>{const tk=taskOf(ref);return tk&&tk.assignedBy?`<span class="tag asg asg-${tk.assignedRole||"x"}">📌 ${ASGL[tk.assignedRole]||"Được giao"}</span> `:""};
 const INP='style="flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px"';
 function planCard(o,ro){
-  const T0=today(),N=tom(),p=planOf(o,T0),ex=exOf(o,T0),items=tomorrowItems(o),pn=planOf(o,N),td=todayItems(o);
+  const T0=today(),N=tom(o),p=planOf(o,T0),ex=exOf(o,T0),items=tomorrowItems(o),pn=planOf(o,N),td=todayItems(o);
   const sug=liveTasks(o).filter(t=>!items.some(x=>x.t===t.title)).slice(0,6);
   const canEdit=!ro&&!locked(o);
   const tdRow=x=>{
@@ -961,8 +963,8 @@ function planCard(o,ro){
    <div class="row" style="margin-top:10px"><button class="btn pri" data-act="psend">${pn.declared?"Gửi lại kế hoạch":"Gửi kế hoạch ngày mai"}</button><span class="mut" style="font-size:14px">Việc bổ sung trước 17:30 tính là <b>theo kế hoạch</b>. Việc thêm sau khi chốt tính là <b>phát sinh</b>.</span></div>`:(ro?"":`<div class="mut" style="font-size:14px;margin-top:8px">🔒 Kế hoạch đã chốt. Việc thêm từ giờ ghi ở ô “Việc phát sinh”.</div>`))+`</div>`;
   return h}
 function teamPlanCard(){
-  const m=U.month,N=tom();
-  const rows=owners().filter(o=>o!==ME).map(o=>{const p=planOf(o,N),n=(p.declared||p.locked)?p.items.length:tomorrowItems(o).length,ex=exOf(o,today()).length+asxN(o);
+  const m=U.month;const N=tom();
+  const rows=owners().filter(o=>o!==ME).map(o=>{const N=tom(o),p=planOf(o,N),n=(p.declared||p.locked)?p.items.length:tomorrowItems(o).length,ex=exOf(o,today()).length+asxN(o);
     const ts=S.tasks.filter(t=>t.owner===o&&t.month===m);const ov=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
     const st=p.declared?'<span class="tag done">✓ Đã khai báo</span>':(locked(o)?'<span class="tag">Đã chốt · bản nháp tự động</span>':'<span class="tag med">Chưa khai báo (hạn 17:30)</span>');
     return`<tr><td><b>${esc(wn(o))}</b></td><td>${ts.length}</td><td class="${ov?"due-bad":""}">${ov}</td><td>${st}</td><td>${n}</td><td>${ex}</td><td><button class="btn sm" data-act="pwho" data-id="${esc(o)}">Xem kế hoạch</button> <button class="btn sm" data-act="pick" data-id="${esc(o)}">Xem việc</button> <button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
@@ -1041,6 +1043,7 @@ async function actPlan(a,id,el){
     case"paddt":{const v=$("#tf").value.trim();if(!v){toast("Gõ tên việc cần thêm vào hôm nay");return}return mutPlan(ME,today(),p=>p.items.push({id:uid("p"),t:v,done:false}))}
     case"xadd":{const v=$("#xt").value.trim();if(!v){toast("Hãy nhập tên việc phát sinh");return}await mutPlan(ME,today(),p=>p.extras.push({id:uid("x"),t:v,at:Date.now()}));toast("Đã ghi nhận 1 việc phát sinh");return}
     case"psend":{const its=tomorrowItems(ME);await mutPlan(ME,tom(),p=>{p.items=its.map(x=>({id:x.id||uid("p"),t:x.t,ref:x.ref||null,step:!!x.step,done:false}));p.removed=[];p.declared=true;p.declaredAt=Date.now()});toast("Đã gửi kế hoạch ngày mai");return}
+    case"satoff":{const sat=addD(today(),1);const off=el.dataset.v==="off";await mutPlan(ME,sat,p=>{p.off=off});toast(off?"Đã đánh dấu nghỉ thứ Bảy: kế hoạch khai cho thứ Hai":"Thứ Bảy đi làm: kế hoạch khai cho thứ Bảy");return}
     case"asx":{const t=find(id);if(t){const c=clean(t);c.asX=!c.asX;await save("tasks",c);toast(c.asX?"Đã tính là việc phát sinh":"Đã tính là việc kế hoạch")}return}
   }}
 

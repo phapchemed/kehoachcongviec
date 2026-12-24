@@ -246,6 +246,12 @@ async function remindTick() {
 const vnMinutes = () => { const n = vnNow(); return n.getUTCHours() * 60 + n.getUTCMinutes(); };
 const planUsers = async () => (await store.listUsers()).filter(u => u.approved && !isHeadUser(u) && !isAdminUser(u));   // người phải khai báo: thành viên, phó phòng
 const nextWorkDay = today => new Date(today + 'T00:00:00Z').getUTCDay() === 0 ? null : plan.nextWorkDay(today);   // Chủ nhật không nhắc, không chốt; thứ Bảy khai báo cho thứ Hai
+// thứ Sáu: nếu người đó đánh dấu nghỉ thứ Bảy (plans/<thứ Bảy>.off) thì khai báo cho thứ Hai
+async function nextFor(uid, today) {
+  const n = nextWorkDay(today); if (!n) return null;
+  if (new Date(today + 'T00:00:00Z').getUTCDay() === 5) { const s = await store.getDoc('members/' + uid + '/plans/' + n); if (s && s.off) return plan.addDays(n, 2); }
+  return n;
+}
 async function planRemindTick() {
   if (!BOT_TOKEN || process.env.PLAN_REMIND_ENABLED === '0') return;
   const m = vnMinutes(); if (m < 17 * 60 || m >= 17 * 60 + 30) return;
@@ -254,6 +260,7 @@ async function planRemindTick() {
   await store.setDoc('system/planremind', { date: today, at: Date.now() });
   let n = 0;
   for (const u of await planUsers()) {
+    const next = await nextFor(u.id, today);
     const d = await store.getDoc('members/' + u.id + '/plans/' + next); if (d && (d.declared || d.locked)) continue;
     await tgSend(u.id, `🗓 <b>Nhắc khai báo kế hoạch</b>\nBạn chưa khai báo kế hoạch ngày ${fdateY(next)}. Hạn khai báo <b>17:30</b>.\n\n<a href="${h(appOrigin() || 'https://t.me/' + BOT_USER)}">Mở BPC Flow</a>`); n++; await sleep(60);
   }
@@ -266,13 +273,14 @@ async function planLockTick() {
   await store.setDoc('system/planlock', { date: today, at: Date.now() });
   let auto = 0;
   for (const u of await planUsers()) {
+    const next = await nextFor(u.id, today);
     const tasks = (await store.listCol('members/' + u.id + '/tasks')).map(x => x.data).filter(Boolean);
     const planToday = await store.getDoc('members/' + u.id + '/plans/' + today), p = 'members/' + u.id + '/plans/' + next;
     const cur = (await store.getDoc(p)) || { date: next, items: [], removed: [], declared: false, extras: [] };
-    if (!cur.declared) { cur.items = plan.materialise(plan.tomorrowItems(tasks, planToday, cur, today)); cur.removed = []; cur.auto = true; auto++; }
+    if (!cur.declared) { cur.items = plan.materialise(plan.tomorrowItems(tasks, planToday, cur, today, next)); cur.removed = []; cur.auto = true; auto++; }
     cur.date = next; cur.locked = true; cur.lockedAt = Date.now(); await store.setDoc(p, cur); broadcast(p);
   }
-  console.log('Chốt kế hoạch ngày', next, '– tự chốt bản nháp:', auto);
+  console.log('Chốt kế hoạch ngày', today, '(ngày kế tiếp) – tự chốt bản nháp:', auto);
 }
 const parentOf = p => p.split('/').slice(0, -1).join('/');
 
