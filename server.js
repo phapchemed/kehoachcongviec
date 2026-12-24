@@ -245,7 +245,7 @@ async function remindTick() {
 /* ---------- kế hoạch ngày: nhắc lúc 17:00, tự chốt bản nháp lúc 17:30 ---------- */
 const vnMinutes = () => { const n = vnNow(); return n.getUTCHours() * 60 + n.getUTCMinutes(); };
 const planUsers = async () => (await store.listUsers()).filter(u => u.approved && !isHeadUser(u) && !isAdminUser(u));   // người phải khai báo: thành viên, phó phòng
-const nextWorkDay = today => { const n = plan.addDays(today, 1); return new Date(n + 'T00:00:00Z').getUTCDay() === 0 ? null : n; };   // thứ Bảy khai báo cho Chủ nhật thì không nhắc, không chốt
+const nextWorkDay = today => new Date(today + 'T00:00:00Z').getUTCDay() === 0 ? null : plan.nextWorkDay(today);   // Chủ nhật không nhắc, không chốt; thứ Bảy khai báo cho thứ Hai
 async function planRemindTick() {
   if (!BOT_TOKEN || process.env.PLAN_REMIND_ENABLED === '0') return;
   const m = vnMinutes(); if (m < 17 * 60 || m >= 17 * 60 + 30) return;

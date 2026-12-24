@@ -888,7 +888,7 @@ async function resolveNames(){
 /* ============ Kế hoạch ngày, đổi hạn, hoàn tác (chèn vào index.html bởi build_real.py) ============ */
 const HASAPI=!!window.PHAPCHE_TG;                       // chỉ chạy đủ tính năng khi có máy chủ riêng (Railway)
 const addD=(x,n)=>{const d=new Date(x+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
-const tom=()=>addD(today(),1);
+const tom=()=>{const n=addD(today(),1);return new Date(n+"T12:00:00").getDay()===0?addD(n,1):n};   // thứ Sáu → thứ Bảy, thứ Bảy → thứ Hai
 S.plans={};
 const SHIFT_MAX=7;
 /* ----- tài liệu kế hoạch ngày: members/<uid>/plans/<yyyy-mm-dd> ----- */
@@ -902,9 +902,9 @@ const taskOf=id=>id?S.tasks.find(t=>t.id===id):null;
 function itemDone(x){if(x.done)return true;const t=taskOf(x.ref);if(!t)return false;if(t.status==="done")return true;
   if(x.step){const c=(t.checklist||[]).find(c=>c&&c.t===x.t);return !!(c&&c.done)}return false}
 const liveTasks=o=>S.tasks.filter(t=>t.owner===o&&t.status!=="done"&&!t.carried);
-function dueItems(o,d){return liveTasks(o).flatMap(t=>{const a=[];
-  if(t.due===d)a.push({key:"t:"+t.id,t:t.title,ref:t.id,why:"Hạn công việc ngày mai"});
-  (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&c.due===d)a.push({key:"s:"+t.id+":"+i,t:c.t,ref:t.id,step:true,parent:t.title,why:"Hạn bước ngày mai"})});return a})}
+function dueItems(o,d,from){const hit=x=>from?(x>from&&x<=d):x===d;return liveTasks(o).flatMap(t=>{const a=[];
+  if(hit(t.due))a.push({key:"t:"+t.id,t:t.title,ref:t.id,why:"Hạn công việc ngày mai"});
+  (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&hit(c.due))a.push({key:"s:"+t.id+":"+i,t:c.t,ref:t.id,step:true,parent:t.title,why:"Hạn bước ngày mai"})});return a})}
 function todayItems(o){const T0=today(),p=planOf(o,T0),seen=new Set(),out=[];
   p.items.forEach(x=>{seen.add(x.t);out.push({kind:"m",id:x.id,t:x.t,done:itemDone(x),ref:x.ref,step:x.step})});
   liveTasks(o).forEach(t=>{
@@ -916,15 +916,15 @@ function tomorrowItems(o){
   if(p.locked)return p.items.map(x=>({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,parent:(taskOf(x.ref)||{}).title}));
   const seen=new Set(p.items.map(x=>x.t)),out=[];
   todayItems(o).filter(x=>!x.done).forEach(x=>{const key="c:"+x.kind+x.id+(x.si!=null?":"+x.si:"");if(!p.removed.includes(key)&&!seen.has(x.t)){seen.add(x.t);out.push({key,id:x.kind==="m"?x.id:null,t:x.t,ref:x.ref||(x.kind!=="m"?x.id:null),carry:true,step:x.kind==="s"||!!x.step,parent:x.parent})}});
-  dueItems(o,tom()).forEach(x=>{if(!p.removed.includes(x.key)&&!seen.has(x.t)){seen.add(x.t);out.push(Object.assign({auto:true},x))}});
+  dueItems(o,tom(),today()).forEach(x=>{if(!p.removed.includes(x.key)&&!seen.has(x.t)){seen.add(x.t);out.push(Object.assign({auto:true},x))}});
   p.items.forEach(x=>out.push({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,parent:(taskOf(x.ref)||{}).title}));
   return out}
 const lockedNow=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()>=1050};   // 17:30
 const locked=o=>lockedNow()||!!planOf(o||ME,tom()).locked;
 const asxN=(o,m)=>S.tasks.filter(t=>t.owner===o&&t.assignedBy&&t.asX&&(!m||t.month===m)).length;
-function deadline(o){const p=planOf(o,tom());const fri=new Date(today()+"T12:00:00").getDay()===5;
+function deadline(o){const p=planOf(o,tom());const dow=new Date(today()+"T12:00:00").getDay();
   if(p.declared)return`<div class="alert" style="border-left-color:var(--ok)">✓ Đã khai báo kế hoạch ${fdate(tom())}${locked(o)?" (đã chốt lúc 17:30)":". Bạn còn sửa được đến 17:30."}</div>`;
-  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(tom())}</b>${fri?" (thứ Sáu khai cho thứ Bảy)":""} trước <b>17:30</b>. Bản nháp đã điền sẵn từ các việc có lịch, bạn kiểm tra, bổ sung rồi bấm “Gửi kế hoạch”. Bot nhắc lúc 17:00.</div>`;
+  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(tom())}</b>${dow===5?" (thứ Sáu khai cho thứ Bảy)":dow===6?" (thứ Bảy khai cho thứ Hai)":""} trước <b>17:30</b>. Bản nháp đã điền sẵn từ các việc có lịch, bạn kiểm tra, bổ sung rồi bấm “Gửi kế hoạch”. Bot nhắc lúc 17:00.</div>`;
   return`<div class="alert info">🔒 Đã quá 17:30: bản nháp được <b>tự chốt</b> làm kế hoạch ${fdate(tom())}. Sáng mai bạn vẫn bổ sung được ở mục “Việc hôm nay”.</div>`}
 const asgTag=ref=>{const tk=taskOf(ref);return tk&&tk.assignedBy?`<span class="tag asg asg-${tk.assignedRole||"x"}">📌 ${ASGL[tk.assignedRole]||"Được giao"}</span> `:""};
 const INP='style="flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px"';
