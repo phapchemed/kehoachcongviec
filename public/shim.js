@@ -11,6 +11,7 @@
       return r;
     });
   }
+  window.PHAPCHE_POST = function (url, body) { return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
   var mePromise = null, ME = null;
   function loadMe() { return mePromise || (mePromise = api('/api/me').then(function (r) { return r.json(); }).then(function (m) { ME = m; return m; })); }
   var parentOf = function (p) { return p.split('/').slice(0, -1).join('/'); };

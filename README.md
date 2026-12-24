@@ -38,12 +38,12 @@ Khi trưởng ban đăng thông báo chung và tick "📨 Gửi sang Telegram", 
 
 ## Phân cấp: Trưởng ban → Phó phòng → Thành viên
 - **Trưởng ban** (khai trong `HEAD_IDS`): thấy và giao việc cho toàn ban, đăng thông báo chung (phó phòng cũng đăng được), đặt phó phòng.
-- **Phó phòng**: do trưởng ban đặt trong nút **👥 Thành viên** (chọn *mảng công việc* rồi đặt vai trò “Phó phòng”). Phân quyền theo **mảng công việc**, không theo phòng: phó phòng *Doanh nghiệp* chỉ thấy công việc nhóm “Doanh nghiệp” của mọi thành viên, phó phòng *Y tế* chỉ thấy nhóm “Y tế”. Chỉ giao/sửa/xoá được việc thuộc mảng của mình; được **xem** (không sửa) ghi chú và báo cáo của mọi thành viên; được đăng thông báo chung. Việc nhóm “Tranh chấp/khiếu nại/lao động” chỉ trưởng ban xem.
+- **Phó phòng**: do trưởng ban đặt trong nút **👥 Thành viên** (chọn *mảng công việc* rồi đặt vai trò “Phó phòng”). Phân quyền theo **mảng công việc**, không theo phòng: phó phòng *Doanh nghiệp* chỉ thấy công việc nhóm “Doanh nghiệp” của mọi thành viên, phó phòng *Y tế* chỉ thấy nhóm “Y tế”. Chỉ giao/sửa/xoá được việc thuộc mảng của mình; được **xem** (không sửa) ghi chú và báo cáo của mọi thành viên; được đăng thông báo chung. Việc nhóm “Tranh chấp/khiếu nại/lao động” chỉ trưởng ban xem (không có phó phòng mảng Tranh chấp).
 - **Thành viên**: chỉ thấy việc của mình.
 - Phó phòng cũng nhận tin Telegram tổng hợp việc quá hạn thuộc mảng của mình.
 
 ## Nhắc việc qua Telegram
-Mỗi sáng (mặc định 8h giờ Việt Nam, biến `REMIND_HOUR`), hệ thống nhắn cho từng người danh sách việc **quá hạn** và **sắp đến hạn** (trước hạn bao nhiêu ngày tùy từng việc, mặc định 3). Trưởng ban nhận thêm bản tổng hợp việc quá hạn của cả ban. Việc đã hoàn thành, đã chuyển tháng hoặc đang hoãn nhắc sẽ không được nhắc. Trưởng ban có nút **📨 Gửi nhắc việc ngay** để gửi thử. Tắt bằng `REMIND_ENABLED=0`.
+Mỗi sáng (mặc định 8h giờ Việt Nam, biến `REMIND_HOUR`), hệ thống nhắn cho từng người danh sách **việc hôm nay** (việc, bước checklist và việc tự thêm vào kế hoạch hôm nay), việc **quá hạn** và **sắp đến hạn** (trước hạn bao nhiêu ngày tùy từng việc, mặc định 3). Trưởng ban nhận thêm bản tổng hợp việc quá hạn của cả ban. Việc đã hoàn thành, đã chuyển tháng hoặc đang hoãn nhắc sẽ không được nhắc. Trưởng ban có nút **📨 Gửi nhắc việc ngay** để gửi thử. Tắt bằng `REMIND_ENABLED=0`.
 
 ## Cấu trúc
 - `server.js` – đăng nhập Telegram, phiên, API dữ liệu, phân quyền, tải tệp, đồng bộ thời gian thực (SSE)
@@ -79,7 +79,7 @@ Trưởng ban bấm **♻️ Khôi phục từ tệp**, chọn tệp `bpcflow-ba
 
 ## Khai báo phó phòng bằng biến môi trường
 
-Biến `DEPUTY_IDS` (Railway → Variables): danh sách `ID:mảng` hoặc `@username:mảng`, cách nhau dấu phẩy. Mảng: `dn` = Doanh nghiệp, `yt` = Y tế, `tc` = Tranh chấp/khiếu nại/lao động. Ví dụ: `123456789:dn,987654321:yt`. Khi người đó đăng nhập (hoặc khi máy chủ khởi động nếu họ đã có tài khoản), hệ thống tự đặt vai trò Phó phòng, đúng mảng và đã duyệt. Trưởng ban không đổi được vai trò hay mảng của họ trong danh sách thành viên; muốn đổi thì sửa biến. Xoá một người khỏi biến không tự hạ quyền: trưởng ban đổi vai trò của họ trong danh sách thành viên.
+Biến `DEPUTY_IDS` (Railway → Variables): danh sách `ID:mảng` hoặc `@username:mảng`, cách nhau dấu phẩy. Mảng: `dn` = Doanh nghiệp, `yt` = Y tế. Ví dụ: `123456789:dn,987654321:yt`. Khi người đó đăng nhập (hoặc khi máy chủ khởi động nếu họ đã có tài khoản), hệ thống tự đặt vai trò Phó phòng, đúng mảng và đã duyệt. Trưởng ban không đổi được vai trò hay mảng của họ trong danh sách thành viên; muốn đổi thì sửa biến. Xoá một người khỏi biến không tự hạ quyền: trưởng ban đổi vai trò của họ trong danh sách thành viên.
 
 ## Tài khoản quản trị hệ thống (ADMIN_IDS)
 
@@ -96,4 +96,15 @@ Khung thông báo ở tab Tổng quan là **Bảng tin của Ban**, có hai lo�
 
 Quyền đăng bài và giao việc: trưởng ban, phó phòng (chỉ nhóm thuộc mảng của mình) và **người quản trị (`ADMIN_IDS`) kiêm thư ký**, giao thay trưởng ban hoặc một phó phòng. Thư ký chỉ đọc được các việc do chính mình tạo từ biên bản (để theo dõi trạng thái từng dòng phân công); không đọc được việc khác, ghi chú, báo cáo, bình luận của người khác. Việc thư ký tạo ghi `assignedBy` = người được giao thay (người này sửa, xoá được) và `createdBy` = thư ký (cũng sửa, xoá được). Mọi thành viên đều xem được biên bản.
 
-Việc do cấp trên giao có viền và nhãn màu theo người giao: Trưởng ban (tím), PP Doanh nghiệp (cam), PP Y tế (xanh lá), PP Tranh chấp (xanh dương). Mọi việc mới được giao đều nhắn Telegram cho người nhận. API `GET /api/assignables` trả danh sách người nhận và người giao cho trưởng ban, phó phòng, quản trị.
+Việc do cấp trên giao có viền và nhãn màu theo người giao: Trưởng ban (tím), PP Doanh nghiệp (cam), PP Y tế (xanh lá). Mọi việc mới được giao đều nhắn Telegram cho người nhận. API `GET /api/assignables` trả danh sách người nhận và người giao cho trưởng ban, phó phòng, quản trị.
+
+
+## Kế hoạch ngày, việc phát sinh và đổi hạn
+
+Giao diện có 4 tab: **Hôm nay**, **Công việc**, **Bảng tin**, **Tổng kết**.
+
+- **Kế hoạch ngày** lưu ở `members/<id>/plans/<yyyy-mm-dd>` (đọc ghi: chủ tài khoản; trưởng ban, phó phòng chỉ đọc; thư ký không đọc). Mỗi tài liệu gồm `items` (kế hoạch của ngày đó), `removed`, `declared` (đã bấm Gửi kế hoạch), `locked` (đã chốt), `extras` (việc phát sinh ghi trong ngày đó).
+- **17:00** (giờ Việt Nam) bot nhắc người chưa khai báo kế hoạch ngày mai; **17:30** máy chủ tự chốt bản nháp cho những người chưa gửi (`lib/plan.js` tính bản nháp: việc chưa xong chuyển sang, việc và bước đến hạn ngày mai, việc tự thêm). Thứ Bảy không nhắc, không chốt cho Chủ nhật. Tắt nhắc 17:00 bằng `PLAN_REMIND_ENABLED=0`. Logic bản nháp cũng có bản sao trong `public/index.html` (`todayItems`, `tomorrowItems`); sửa một nơi phải sửa cả hai.
+- **Việc phát sinh**: thành viên tự ghi trong tab Hôm nay, không cần duyệt; việc được giao mặc định tính là kế hoạch, thành viên đổi được sang phát sinh bằng nút “Tính” (cờ `asX` trên công việc). Thống kê theo tháng nằm ở tab Tổng kết.
+- **Đổi hạn (lùi hạn)**: `POST /api/shift` `{taskId, days, why}`. Máy chủ cộng dồn từ hạn gốc (`due0`); từ 7 ngày trở xuống thì đổi ngay và nhắn trưởng ban, phó phòng của mảng; trên 7 ngày thì lưu `shiftPend`, hạn cũ giữ nguyên, nhắn trưởng ban để duyệt. Trưởng ban duyệt hoặc từ chối bằng `POST /api/shift/decide` `{uid, taskId, approve, why}`; người xin nhận tin kết quả. Lịch sử nằm ở `shifts[]` của công việc. Người nhận việc không sửa được `due`, `due0`, `shifts`, `shiftPend` bằng ghi tài liệu (máy chủ giữ nguyên các trường này).
+- Biến `FAKE_NOW_MS` và `PLAN_TICK_MS` chỉ dùng khi kiểm thử.

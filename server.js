@@ -16,6 +16,7 @@ if (!DEV && (!BOT_TOKEN || !BOT_USER)) { console.error('Thiếu TELEGRAM_BOT_TOK
 if (!HEADS.length) console.warn('Cảnh báo: chưa đặt HEAD_IDS – sẽ không có tài khoản trưởng ban.');
 if (!process.env.SESSION_SECRET && !DEV) console.warn('Gợi ý: nên đặt SESSION_SECRET (chuỗi ngẫu nhiên dài).');
 
+const plan = require('./lib/plan');
 const store = process.env.DATABASE_URL ? require('./lib/store-pg') : require('./lib/store-file');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -29,9 +30,9 @@ function setSession(res, uid) {
 const clearSession = res => res.setHeader('Set-Cookie', `sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${SECURE ? '; Secure' : ''}`);
 function cookieOf(req, name) { const m = (req.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(name + '=')); return m ? m.slice(name.length + 1) : ''; }
 // Trưởng ban chỉ do biến HEAD_IDS quyết định (không đọc role đã lưu), để đổi HEAD_IDS là hết quyền ngay
-/* DEPUTY_IDS: phó phòng khai báo bằng biến môi trường, dạng  ID:mảng,@username:mảng  (mảng: dn = Doanh nghiệp, yt = Y tế, tc = Tranh chấp/khiếu nại/lao động) */
+/* DEPUTY_IDS: phó phòng khai báo bằng biến môi trường, dạng  ID:mảng,@username:mảng  (mảng: dn = Doanh nghiệp, yt = Y tế) */
 const DEPUTY_MAP = {};
-for (const part of (process.env.DEPUTY_IDS || '').split(',')) { const m = part.trim().match(/^@?([^:\s]+)\s*:\s*(dn|yt|tc)$/i); if (m) DEPUTY_MAP[m[1].toLowerCase()] = m[2].toLowerCase(); }
+for (const part of (process.env.DEPUTY_IDS || '').split(',')) { const m = part.trim().match(/^@?([^:\s]+)\s*:\s*(dn|yt)$/i); if (m) DEPUTY_MAP[m[1].toLowerCase()] = m[2].toLowerCase(); }
 const envDeputyField = u => !!u && (DEPUTY_MAP[u.id] || (u.username && DEPUTY_MAP[u.username.toLowerCase()]) || null);
 /* ADMIN_IDS: tài khoản quản trị hệ thống (ID hoặc @username, cách nhau dấu phẩy). Quản lý tài khoản, sao lưu/khôi phục, gửi nhắc việc; KHÔNG xem hay sửa nội dung công việc, ghi chú, báo cáo của người khác. */
 const ADMINS = (process.env.ADMIN_IDS || '').split(',').map(x => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
@@ -86,12 +87,14 @@ async function canAccess(u, p, write) {
   if (u.admin) return s[2] === 'tasks' && s.length === 4;   // quản trị (thư ký): chỉ đụng tới việc do chính mình tạo (kiểm tra thêm ở assignOk và /doc), không đọc ghi chú, báo cáo, bình luận
   // dữ liệu của người khác: ghi chú và báo cáo chỉ xem (trưởng ban, phó phòng đều không sửa); công việc: trưởng ban toàn bộ, phó phòng theo mảng
   if (s[2] === 'notes' || s[2] === 'reports') return !write && (u.head || u.deputy);
+  if (s[2] === 'plans') return !write && !!(u.head || u.deputy);   // kế hoạch ngày của người khác: trưởng ban, phó phòng chỉ xem
   if (u.head) return true;
   return !!u.deputy && s[2] === 'tasks';
 }
 /* ---------- mảng công việc: phó phòng chỉ xem/giao việc thuộc mảng của mình ---------- */
 const FIELDS = [{ id: 'dn', name: 'Doanh nghiệp' }, { id: 'yt', name: 'Y tế' }, { id: 'tc', name: 'Tranh chấp/khiếu nại/lao động' }];
 const FIELD_BY_ID = Object.fromEntries(FIELDS.map(f => [f.id, f.name]));
+const DEPUTY_FIELD = { dn: 'Doanh nghiệp', yt: 'Y tế' };   // phó phòng chỉ có hai mảng; nhóm việc Tranh chấp vẫn do trưởng ban theo dõi
 const isOthersTask = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'tasks';
 async function fieldOk(u, p, write, body) {        // true nếu được thao tác trên tài liệu công việc của người khác
   if (u.admin || !isOthersTask(u, p)) return true;   // quản trị: assignOk kiểm tra riêng
@@ -116,6 +119,19 @@ async function assignOk(u, p, write, body) {
   if (cur && cur.assignedBy !== u.id) return false;
   if (body !== undefined && (!body || body.assignedBy !== u.id)) return false;
   return true;
+}
+/* hạn công việc: người nhận việc (không phải trưởng ban) KHÔNG tự sửa hạn qua ghi tài liệu; phải dùng nút Đổi hạn (POST /api/shift).
+   Hạn gốc (due0), nhật ký lùi hạn (shifts) và yêu cầu đang chờ duyệt (shiftPend) chỉ máy chủ được đổi. Người giao việc đổi hạn thì hạn gốc đặt lại. */
+async function guardTaskDue(u, p, body) {
+  const s = p.split('/'); if (s[0] !== 'members' || s[2] !== 'tasks' || s.length !== 4 || !body || typeof body !== 'object') return;
+  const cur = await store.getDoc(p), owner = s[1] === u.id && !u.head;
+  if (owner) {
+    if (cur) { body.shifts = cur.shifts || []; body.shiftPend = cur.shiftPend || null; if (cur.due) { body.due = cur.due; body.due0 = cur.due0 || cur.due; } else body.due0 = body.due || ''; }
+    else { body.shifts = Array.isArray(body.shifts) ? body.shifts : []; body.shiftPend = null; body.due0 = body.due0 || body.due || ''; }
+  } else if (cur) {
+    if (body.due !== cur.due) { body.due0 = body.due || ''; body.shiftPend = null; } else { body.due0 = cur.due0 || body.due0 || ''; body.shiftPend = cur.shiftPend || null; }
+    body.shifts = cur.shifts || [];
+  } else { body.due0 = body.due || ''; body.shifts = []; body.shiftPend = null; }
 }
 /* bình luận công việc: chỉ tác giả sửa/xoá (trưởng ban được xoá mọi bình luận); phó phòng chỉ đọc/viết bình luận của việc thuộc mảng mình */
 const isOthersCm = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'comments';
@@ -153,7 +169,7 @@ async function pushTelegram(senderId, ann, origin) {
 }
 /* ---------- nhắc việc quá hạn / sắp đến hạn qua Telegram (mỗi sáng) ---------- */
 const REMIND_HOUR = Number(process.env.REMIND_HOUR || 8);   // giờ Việt Nam
-const vnNow = () => new Date(Date.now() + 7 * 3600e3);
+const vnNow = () => new Date((Number(process.env.FAKE_NOW_MS) || Date.now()) + 7 * 3600e3);   // FAKE_NOW_MS chỉ dùng khi kiểm thử
 const vnDate = () => vnNow().toISOString().slice(0, 10);
 const dayDiff = (a, b) => Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 864e5);
 const fdate = s => s.slice(8, 10) + '/' + s.slice(5, 7);
@@ -167,41 +183,43 @@ async function tgSend(chatId, text) {
 async function collectReminders(today) {
   const users = (await store.listUsers()).filter(u => isHeadUser(u) || u.approved), out = [];
   for (const u of users) {
-    const over = [], soon = [];
+    const over = [], soon = [], now = [];
     for (const { data: t } of await store.listCol('members/' + u.id + '/tasks')) {
       if (!t || t.status === 'done' || t.carried) continue;
       if (t.snooze && t.snooze > today) continue;
       const lead = t.remindDays == null ? 3 : Number(t.remindDays) || 0;
       if (t.due) {
         const d = dayDiff(t.due, today), it = { title: t.title || '(không tên)', due: t.due, d, imp: !!t.important, cat: t.category };
-        if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
+        if (d < 0) over.push(it); else if (d === 0) now.push(it); else if (d <= lead) soon.push(it);
       }
       for (const c of Array.isArray(t.checklist) ? t.checklist : []) {        // bước có thời hạn riêng trong checklist
         if (!c || c.done || !c.t || !/^\d{4}-\d{2}-\d{2}$/.test(c.due || '')) continue;
         const d = dayDiff(c.due, today), it = { title: String(c.t).slice(0, 200), step: true, parent: t.title || '(không tên)', due: c.due, d, imp: !!t.important, cat: t.category };
-        if (d < 0) over.push(it); else if (d <= lead) soon.push(it);
+        if (d < 0) over.push(it); else if (d === 0) now.push(it); else if (d <= lead) soon.push(it);
       }
     }
+    const pl = await store.getDoc('members/' + u.id + '/plans/' + today);      // việc tự thêm vào kế hoạch hôm nay (chưa gắn với công việc nào)
+    for (const x of (pl && Array.isArray(pl.items)) ? pl.items : []) if (x && x.t && !x.ref && !x.done) now.push({ title: String(x.t).slice(0, 200), due: today, d: 0, plan: true });
     over.sort((a, b) => a.d - b.d); soon.sort((a, b) => a.d - b.d);
-    out.push({ user: u, over, soon });
+    out.push({ user: u, over, soon, now });
   }
   return out;
 }
 const MAXL = 25;
 const line = (it, who) => `• ${it.imp ? '★ ' : ''}${it.step ? '☑ ' : ''}${h(it.title)}${it.step ? ' <i>(bước của “' + h(it.parent) + '”)</i>' : ''}${who ? ' <i>(' + h(who) + ')</i>' : ''} – hạn ${fdate(it.due)}${it.d < 0 ? ', quá ' + (-it.d) + ' ngày' : it.d === 0 ? ', <b>hôm nay</b>' : ', còn ' + it.d + ' ngày'}`;
-function digest(today, over, soon, origin) {
+function digest(today, over, soon, now, origin) {
   const L = [`⏰ <b>BPC Flow – Nhắc việc ${fdateY(today)}</b>`];
   const block = (title, arr) => { if (!arr.length) return; L.push('', `${title} (${arr.length}):`); arr.slice(0, MAXL).forEach(i => L.push(line(i))); if (arr.length > MAXL) L.push(`… và ${arr.length - MAXL} việc khác`); };
-  block('🔴 <b>Quá hạn</b>', over); block('🟠 <b>Sắp đến hạn</b>', soon);
+  block('📅 <b>Việc hôm nay</b>', now); block('🔴 <b>Quá hạn</b>', over); block('🟠 <b>Sắp đến hạn</b>', soon);
   L.push('', `<a href="${h(origin)}">Mở BPC Flow</a>`); return L.join('\n');
 }
 async function runReminders(origin) {
   const today = vnDate(), data = await collectReminders(today), res = { date: today, users: 0, sent: 0, failed: 0 };
   const team = [];
-  for (const { user, over, soon } of data) {
+  for (const { user, over, soon, now } of data) {
     over.forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
-    if (!over.length && !soon.length) continue;
-    res.users++; (await tgSend(user.id, digest(today, over, soon, origin))) ? res.sent++ : res.failed++; await sleep(60);
+    if (!over.length && !soon.length && !now.length) continue;
+    res.users++; (await tgSend(user.id, digest(today, over, soon, now, origin))) ? res.sent++ : res.failed++; await sleep(60);
   }
   // Trưởng ban: thêm tổng hợp việc quá hạn của cả ban
   // Trưởng ban: tổng hợp cả ban; phó phòng: tổng hợp thành viên cùng phòng
@@ -223,6 +241,38 @@ async function remindTick() {
   const today = vnDate(), st = await store.getDoc('system/reminder'); if (st && st.date === today) return;
   await store.setDoc('system/reminder', { date: today, at: Date.now() });
   const r = await runReminders(appOrigin() || 'https://t.me/' + BOT_USER); console.log('Nhắc việc Telegram:', JSON.stringify(r));
+}
+/* ---------- kế hoạch ngày: nhắc lúc 17:00, tự chốt bản nháp lúc 17:30 ---------- */
+const vnMinutes = () => { const n = vnNow(); return n.getUTCHours() * 60 + n.getUTCMinutes(); };
+const planUsers = async () => (await store.listUsers()).filter(u => u.approved && !isHeadUser(u) && !isAdminUser(u));   // người phải khai báo: thành viên, phó phòng
+const nextWorkDay = today => { const n = plan.addDays(today, 1); return new Date(n + 'T00:00:00Z').getUTCDay() === 0 ? null : n; };   // thứ Bảy khai báo cho Chủ nhật thì không nhắc, không chốt
+async function planRemindTick() {
+  if (!BOT_TOKEN || process.env.PLAN_REMIND_ENABLED === '0') return;
+  const m = vnMinutes(); if (m < 17 * 60 || m >= 17 * 60 + 30) return;
+  const today = vnDate(), next = nextWorkDay(today); if (!next) return;
+  const st = await store.getDoc('system/planremind'); if (st && st.date === today) return;
+  await store.setDoc('system/planremind', { date: today, at: Date.now() });
+  let n = 0;
+  for (const u of await planUsers()) {
+    const d = await store.getDoc('members/' + u.id + '/plans/' + next); if (d && (d.declared || d.locked)) continue;
+    await tgSend(u.id, `🗓 <b>Nhắc khai báo kế hoạch</b>\nBạn chưa khai báo kế hoạch ngày ${fdateY(next)}. Hạn khai báo <b>17:30</b>.\n\n<a href="${h(appOrigin() || 'https://t.me/' + BOT_USER)}">Mở BPC Flow</a>`); n++; await sleep(60);
+  }
+  console.log('Nhắc khai báo kế hoạch:', n);
+}
+async function planLockTick() {
+  const m = vnMinutes(); if (m < 17 * 60 + 30 || m >= 23 * 60) return;
+  const today = vnDate(), next = nextWorkDay(today); if (!next) return;
+  const st = await store.getDoc('system/planlock'); if (st && st.date === today) return;
+  await store.setDoc('system/planlock', { date: today, at: Date.now() });
+  let auto = 0;
+  for (const u of await planUsers()) {
+    const tasks = (await store.listCol('members/' + u.id + '/tasks')).map(x => x.data).filter(Boolean);
+    const planToday = await store.getDoc('members/' + u.id + '/plans/' + today), p = 'members/' + u.id + '/plans/' + next;
+    const cur = (await store.getDoc(p)) || { date: next, items: [], removed: [], declared: false, extras: [] };
+    if (!cur.declared) { cur.items = plan.materialise(plan.tomorrowItems(tasks, planToday, cur, today)); cur.removed = []; cur.auto = true; auto++; }
+    cur.date = next; cur.locked = true; cur.lockedAt = Date.now(); await store.setDoc(p, cur); broadcast(p);
+  }
+  console.log('Chốt kế hoạch ngày', next, '– tự chốt bản nháp:', auto);
 }
 const parentOf = p => p.split('/').slice(0, -1).join('/');
 
@@ -273,7 +323,7 @@ api.use(async (req, res, next) => {
   next();
 });
 api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : req.user.deputy ? 'deputy' : 'member', admin: !!req.user.admin, field: req.user.field ? req.user.dept : null, ok: req.user.ok }));
-api.get('/fields', (req, res) => res.json(FIELDS));
+api.get('/fields', (req, res) => res.json(Object.entries(DEPUTY_FIELD).map(([id, name]) => ({ id, name }))));   // mảng của phó phòng
 api.use((req, res, next) => (req.path === '/me' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
 
 api.get('/events', (req, res) => {
@@ -302,6 +352,7 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = await pathOk(req, res, false); if (!p) return;
   if (!(await fieldOk(req.user, p, true, req.body)) || !(await assignOk(req.user, p, true, req.body)) || !(await commentOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
+  await guardTaskDue(req.user, p, req.body);
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
   if (isAnn) { req.body.tg = false; if (wantTg) req.body.tgResult = { status: 'sending', at: Date.now() }; }
@@ -332,6 +383,61 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   }
 });
 api.delete('/doc', async (req, res) => { const p = await pathOk(req, res, false); if (!p) return; if (!(await fieldOk(req.user, p, true)) || !(await assignOk(req.user, p, true)) || !(await commentOk(req.user, p, true))) return res.status(403).json({ error: 'forbidden' }); await store.delDoc(p); broadcast(p); res.json({ ok: true }); });
+
+/* ---------- đổi hạn (lùi hạn): cộng dồn từ hạn gốc; quá 7 ngày phải trưởng ban duyệt ---------- */
+const SHIFT_MAX = 7;
+const personLabel = async id => { const u = await store.getUser(id); return u ? u.name : 'Thành viên'; };
+async function notifyHeads(text) { for (const u of await store.listUsers()) if (isHeadUser(u)) await tgSend(u.id, text); }
+async function notifyDeputies(category, text, exceptId) {          // phó phòng của mảng có việc này: chỉ nhận thông báo
+  for (const u of await store.listUsers()) if (u.role === 'deputy' && u.approved && !isHeadUser(u) && u.id !== exceptId && FIELD_BY_ID[u.dept] && FIELD_BY_ID[u.dept] === category) await tgSend(u.id, text);
+}
+const taskTitle = t => h(String(t.title || '').slice(0, 200));
+api.post('/shift', express.json(), async (req, res) => {
+  const u = req.user; if (u.admin || u.head) return res.status(403).json({ error: 'forbidden' });
+  const b = req.body || {}, days = Math.floor(Number(b.days)), why = String(b.why || '').trim().slice(0, 500);
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(String(b.taskId || '')) || !(days >= 1 && days <= 60)) return res.status(400).json({ error: 'Số ngày không hợp lệ' });
+  if (!why) return res.status(400).json({ error: 'Hãy nhập lý do' });
+  const p = 'members/' + u.id + '/tasks/' + b.taskId, t = await store.getDoc(p);
+  if (!t) return res.status(404).json({ error: 'Không tìm thấy công việc' });
+  if (t.status === 'done' || !/^\d{4}-\d\d-\d\d$/.test(t.due || '')) return res.status(400).json({ error: 'Việc đã xong hoặc chưa đặt hạn' });
+  if (t.shiftPend) return res.status(400).json({ error: 'Việc này đang chờ trưởng ban duyệt' });
+  const base = t.due0 || t.due, to = plan.addDays(t.due, days), cum = plan.dayDiff(to, base), from = t.due, now = Date.now();
+  const entry = { from, to, why, days, cum, at: now, over: cum > SHIFT_MAX };
+  t.due0 = base; t.shifts = (Array.isArray(t.shifts) ? t.shifts : []).concat(entry); t.updatedAt = now;
+  if (cum <= SHIFT_MAX) { entry.s = 'auto'; t.due = to; } else { entry.s = 'pend'; t.shiftPend = { to, why, days, cum, at: now }; }
+  await store.setDoc(p, t); broadcast(p); res.json({ ok: true, pending: cum > SHIFT_MAX, due: t.due, cum });
+  if (!BOT_TOKEN) return;
+  (async () => {
+    const who = h(u.name), tt = taskTitle(t), range = `${fdateY(from)} → ${fdateY(to)}`, origin = appOrigin() || 'https://t.me/' + BOT_USER;
+    if (cum <= SHIFT_MAX) {
+      await notifyHeads(`⏪ <b>${who}</b> đã lùi hạn “${tt}”\n${range} (cộng dồn ${cum} ngày từ hạn gốc ${fdateY(base)})\nLý do: ${h(why)}\n\n<a href="${h(origin)}">Mở BPC Flow</a>`);
+      await notifyDeputies(t.category, `ℹ️ ${who} đã lùi hạn “${tt}” đến ${fdateY(to)} (cộng dồn ${cum} ngày). Lý do: ${h(why)}`, u.id);
+    } else {
+      await notifyHeads(`🔔 <b>CẦN DUYỆT:</b> ${who} xin lùi hạn “${tt}”\n${range} (cộng dồn ${cum} ngày từ hạn gốc ${fdateY(base)}, quá ${SHIFT_MAX} ngày)\nLý do: ${h(why)}\n\nHạn cũ giữ nguyên đến khi bạn duyệt.\n<a href="${h(origin)}">Mở BPC Flow để duyệt</a>`);
+      await notifyDeputies(t.category, `ℹ️ ${who} xin lùi hạn “${tt}” đến ${fdateY(to)} (cộng dồn ${cum} ngày). Đang chờ trưởng ban duyệt.`, u.id);
+    }
+  })().catch(e => console.error('Gửi Telegram lùi hạn lỗi:', e.message));
+});
+api.post('/shift/decide', express.json(), async (req, res) => {
+  if (!req.user.head) return res.status(403).json({ error: 'Chỉ trưởng ban được duyệt' });
+  const b = req.body || {}, note = String(b.why || '').trim().slice(0, 500);
+  if (!/^\d{1,20}$/.test(String(b.uid || '')) || !/^[A-Za-z0-9_-]{1,64}$/.test(String(b.taskId || ''))) return res.status(400).json({ error: 'bad request' });
+  if (!b.approve && !note) return res.status(400).json({ error: 'Hãy nhập lý do từ chối' });
+  const p = 'members/' + b.uid + '/tasks/' + b.taskId, t = await store.getDoc(p);
+  if (!t || !t.shiftPend) return res.status(400).json({ error: 'Không có đề nghị nào đang chờ duyệt' });
+  const pend = t.shiftPend, now = Date.now(), list = Array.isArray(t.shifts) ? t.shifts : [];
+  let entry = null; for (let i = list.length - 1; i >= 0; i--) if (list[i] && list[i].s === 'pend') { entry = list[i]; break; }
+  if (!entry) { entry = { from: t.due, to: pend.to, why: pend.why, days: pend.days, cum: pend.cum, at: pend.at, over: true }; list.push(entry); }
+  entry.s = b.approve ? 'ok' : 'no'; entry.decidedAt = now; entry.decidedBy = req.user.id; if (!b.approve) entry.note = note;
+  if (b.approve) t.due = pend.to; t.shiftPend = null; t.shifts = list; t.updatedAt = now;
+  await store.setDoc(p, t); broadcast(p); res.json({ ok: true });
+  if (!BOT_TOKEN) return;
+  (async () => {
+    const tt = taskTitle(t), origin = appOrigin() || 'https://t.me/' + BOT_USER, owner = h(await personLabel(b.uid));
+    await tgSend(b.uid, b.approve ? `✅ Trưởng ban đã <b>duyệt</b> lùi hạn “${tt}” đến <b>${fdateY(pend.to)}</b>.\n\n<a href="${h(origin)}">Mở BPC Flow</a>` : `❌ Trưởng ban <b>từ chối</b> lùi hạn “${tt}”. Hạn vẫn là <b>${fdateY(t.due)}</b>.\nLý do: ${h(note)}\n\n<a href="${h(origin)}">Mở BPC Flow</a>`);
+    await notifyDeputies(t.category, `ℹ️ Trưởng ban đã ${b.approve ? 'duyệt' : 'từ chối'} lùi hạn “${tt}” của ${owner}.`, b.uid);
+  })().catch(e => console.error('Gửi Telegram duyệt lùi hạn lỗi:', e.message));
+});
 
 api.post('/reminders/run', async (req, res) => {
   if (!req.user.sysop) return res.status(403).json({ error: 'forbidden' });
@@ -407,7 +513,7 @@ api.post('/users/:id', express.json(), async (req, res) => {
   const a = req.body && req.body.action;
   if (a === 'approve') await store.setUser(u.id, { approved: true });
   else if (a === 'revoke') await store.setUser(u.id, { approved: false });
-  else if (a === 'setfield') { if (req.body.field && !FIELD_BY_ID[req.body.field]) return res.status(400).json({ error: 'Mảng không hợp lệ' }); await store.setUser(u.id, { dept: req.body.field || null }); }
+  else if (a === 'setfield') { if (req.body.field && !DEPUTY_FIELD[req.body.field]) return res.status(400).json({ error: 'Mảng không hợp lệ' }); await store.setUser(u.id, { dept: req.body.field || null }); }
   else if (a === 'setrole') {
     const r = req.body.role === 'deputy' ? 'deputy' : 'member';
     if (r === 'deputy' && !FIELD_BY_ID[u.dept]) return res.status(400).json({ error: 'Hãy chọn mảng công việc trước' });
@@ -443,4 +549,5 @@ store.init().then(async () => { try { for (const u of await store.listUsers()) {
   console.log('Chạy tại cổng ' + PORT + (DEV ? ' (DEV_LOGIN)' : '') + ' · Lưu trữ: ' + (process.env.DATABASE_URL ? 'PostgreSQL (bền vững)' : 'tệp JSON (MẤT khi deploy lại nếu không gắn Volume)'));
   setInterval(() => remindTick().catch(e => console.error('remindTick', e.message)), 5 * 60 * 1000);
   setTimeout(() => remindTick().catch(e => console.error('remindTick', e.message)), Number(process.env.REMIND_FIRST_TICK_MS || 30000));
+  setInterval(() => planRemindTick().then(planLockTick).catch(e => console.error('planTick', e.message)), Number(process.env.PLAN_TICK_MS || 2 * 60 * 1000));
 }));
