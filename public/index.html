@@ -159,6 +159,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:1;color:var(--ink);-web
     <span class="spacer"></span>
     <div id="modesw" style="display:none"></div>
     <select id="who" data-act="who" style="display:none;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 8px" aria-label="Xem dữ liệu của"></select>
+    <button class="btn" data-act="lvtoggle">🏖 Ngày nghỉ</button>
     <button class="btn pri" data-act="new">+ Thêm công việc</button>
   </header>
   <main id="app"></main>
@@ -818,7 +819,7 @@ document.addEventListener("click",async e=>{
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
     case"stepdone":{const t=find(id);const i=+el.dataset.i;if(t&&t.checklist&&t.checklist[i]){const prev=clean(t),c=clean(t);c.checklist[i].done=true;save("tasks",c);utoast("Đã hoàn thành bước “"+t.checklist[i].t+"”",()=>save("tasks",prev))}break}
     case"finish":{const t=find(id);if(t){const prev=clean(t),c=clean(t);applyStatus(c,"done");save("tasks",c);utoast("Đã hoàn thành “"+t.title+"”",()=>save("tasks",prev))}break}
-    case"pdone":case"pdel":case"padd":case"pfree":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
+    case"pdone":case"pdel":case"padd":case"pfree":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"lvtoggle":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
     case"pwho":U.who=id;render();break;
     case"shift":openShift(id);break;
     case"shiftgo":await shiftGo(id);break;
@@ -1044,8 +1045,7 @@ function vToday(){
   if(ADMIN)h+=`<div class="alert info">Bạn là thư ký: khai báo công việc như thành viên; thêm quyền đăng thông báo, biên bản họp và giao việc thay trưởng ban hoặc phó phòng ở tab <b>Bảng tin</b>.</div>`;
   if(HEAD&&U.who==="all")h+=teamPlanCard();
   else h+=planCard(sc(),sc()!==ME);
-  if(ROLE!=="head")h+=leaveCard();
-  if(ROLE==="head"||ADMIN)h+=holCard();
+  if(U.lv){if(ROLE!=="head")h+=leaveCard();if(ROLE==="head"||ADMIN)h+=holCard()}
   return h+kpiRow()}
 /* ----- thao tác của giao diện ----- */
 async function actPlan(a,id,el){
@@ -1055,6 +1055,7 @@ async function actPlan(a,id,el){
       if(cur&&cur.why&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Việc này đến hạn ngày mai – bấm lần nữa để bỏ";return}
       return mutPlan(ME,tom(),p=>{const mi=p.items.findIndex(x=>"m:"+x.id===id);if(mi>=0){const rt=taskOf(p.items[mi].ref);if(rt&&rt.planFree)del("tasks",rt.id);p.items.splice(mi,1)}else if(!p.removed.includes(id))p.removed.push(id)})}
     case"padd":{const t=find(id);if(t)return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:t.title,ref:t.id,cat:t.category||"",done:false}));return}
+    case"lvtoggle":U.lv=!U.lv;if(U.lv)U.tab="today";render();if(U.lv)setTimeout(()=>{const c=document.querySelector("[data-act=leaveadd],[data-act=holadd]");if(c)c.scrollIntoView({block:"center"})},50);return
     case"pfree":{const v=$("#pf").value.trim(),c=$("#pc").value;if(!v){toast("Gõ tên việc cần thêm");return}if(!c){toast("Chọn nhóm việc");return}
       const D1=tom(),t={id:uid("t"),owner:ME,title:v,month:D1.slice(0,7),category:c,assignee:wn(ME),priority:"med",important:false,status:"doing",progress:0,due:D1,remindDays:3,note:"Việc gõ thêm khi lập kế hoạch ngày "+fdate(D1),checklist:[],attachments:[],createdAt:Date.now(),planFree:true};
       await save("tasks",t);return mutPlan(ME,D1,p=>p.items.push({id:uid("p"),t:v,ref:t.id,cat:c,done:false}))}
@@ -1092,7 +1093,7 @@ function leaveRanges(o){const ds=Object.keys(S.plans[o]||{}).filter(d=>d>=today(
   ds.forEach(d=>{const l=out[out.length-1];const gap=l?dayDiff(d,l[1]):9;const sun=l&&gap===2&&new Date(addD(l[1],1)+"T12:00:00").getDay()===0;if(l&&(gap===1||sun))l[1]=d;else out.push([d,d])});return out}
 function leaveCard(){
   const rg=leaveRanges(ME);
-  return`<div class="card" style="margin-bottom:12px"><h3>🏖 Ngày nghỉ của tôi</h3><div class="mut" style="font-size:14px;margin-bottom:8px">Báo nghỉ phép hoặc nghỉ thứ Bảy: những ngày này bot không nhắc, kế hoạch tự chuyển sang ngày làm việc kế tiếp. Chủ nhật và ngày nghỉ lễ chung tự động được bỏ qua.</div>
+  return`<div class="card" style="margin-bottom:12px"><h3 style="display:flex;justify-content:space-between;align-items:center">🏖 Ngày nghỉ của tôi <button class="btn sm" data-act="lvtoggle">Đóng</button></h3><div class="mut" style="font-size:14px;margin-bottom:8px">Báo nghỉ phép hoặc nghỉ thứ Bảy: những ngày này bot không nhắc, kế hoạch tự chuyển sang ngày làm việc kế tiếp. Chủ nhật và ngày nghỉ lễ chung tự động được bỏ qua.</div>
   <div class="row"><label class="mut">Từ <input type="date" id="lv1" value="${tom()}"></label><label class="mut">đến <input type="date" id="lv2" value="${tom()}"></label><button class="btn pri" data-act="leaveadd">Báo nghỉ</button></div>
   ${rg.length?rg.map(x=>`<div class="note"><div class="tx">${x[0]===x[1]?fdate(x[0]):fdate(x[0])+" → "+fdate(x[1])}</div><button class="btn sm" data-act="leavedel" data-id="${x[0]}|${x[1]}">Huỷ nghỉ</button></div>`).join(""):'<div class="mut" style="margin-top:6px">Chưa báo ngày nghỉ nào.</div>'}</div>`}
 async function setOff(o,d,off){const p=clean(planOf(o,d));p.date=d;p.items=p.items||[];p.removed=p.removed||[];p.extras=p.extras||[];if(off)p.off=true;else delete p.off;(S.plans[o]=S.plans[o]||{})[d]=p;await DB.doc("members/"+o+"/plans/"+d).set(clean(p))}
