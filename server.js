@@ -145,6 +145,37 @@ async function guardTaskDue(u, p, body) {
     body.shifts = cur.shifts || [];
   } else { body.due0 = body.due || ''; body.shifts = []; body.shiftPend = null; }
 }
+/* chủ việc không được sửa các trường do cấp trên quyết định; việc tự tạo không được giả mạo người giao; bước checklist mới phải có hạn */
+const ASSIGNED_LOCK = ['title', 'category', 'priority', 'month', 'important', 'assignee', 'assignedBy', 'assignedRole', 'assignedAt', 'asX', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate'];
+const ASSIGN_KEYS = ['assignedBy', 'assignedRole', 'assignedAt', 'asX', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate'];
+const DATE_RE = /^\d{4}-\d\d-\d\d$/;
+async function guardTaskFields(u, p, body) {
+  const s = p.split('/'); if (s[0] !== 'members' || s[2] !== 'tasks' || s.length !== 4 || !body || typeof body !== 'object') return null;
+  const cur = await store.getDoc(p);
+  if (s[1] === u.id) {                                        // người sửa chính là chủ việc
+    if (cur && cur.assignedBy) { for (const k of ASSIGNED_LOCK) { if (cur[k] === undefined) delete body[k]; else body[k] = cur[k]; } }
+    else if (!cur) {                                          // việc mới: chỉ được mang dấu “được giao” khi là bản chuyển tháng/sao chép của một việc được giao có thật
+      const src = body.assignedBy ? (await store.listCol('members/' + s[1] + '/tasks')).map(d => d.data).find(t => t && t.assignedBy === body.assignedBy && t.assignedAt === body.assignedAt && t.title === body.title) : null;
+      for (const k of ASSIGN_KEYS) { if (src && src[k] !== undefined) body[k] = src[k]; else delete body[k]; }
+      if (src) for (const k of ['title', 'category', 'priority', 'important', 'assignee']) if (src[k] !== undefined) body[k] = src[k];
+    }
+    else if (!cur.assignedBy) { for (const k of ['assignedBy', 'assignedRole', 'assignedAt', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate']) delete body[k]; delete body.asX; }
+  }
+  if (body.checklist !== undefined) {
+    if (!Array.isArray(body.checklist)) return 'checklist';
+    const noDue = new Set(((cur && cur.checklist) || []).filter(c => c && !c.due).map(c => c.t));
+    for (const c of body.checklist) {
+      if (!c || typeof c !== 'object') return 'checklist';
+      if (c.due && !DATE_RE.test(String(c.due))) return 'checklist_due';
+      if (String(c.t || '').trim() && !c.due && !noDue.has(c.t)) return 'checklist_due';
+    }
+  }
+  return null;
+}
+/* giới hạn tốc độ đơn giản trong bộ nhớ */
+const hits = new Map();
+function rateOk(key, max, winMs) { const now = Date.now(); let h = hits.get(key); if (!h || h.t < now) { h = { t: now + winMs, n: 0 }; hits.set(key, h); } return ++h.n <= max; }
+setInterval(() => { const now = Date.now(); for (const [k, h] of hits) if (h.t < now) hits.delete(k); }, 10 * 60 * 1000).unref();
 /* bình luận công việc: chỉ tác giả sửa/xoá (trưởng ban được xoá mọi bình luận); phó phòng chỉ đọc/viết bình luận của việc thuộc mảng mình */
 const isOthersCm = (u, p) => !u.head && p.split('/')[0] === 'members' && p.split('/')[1] !== u.id && p.split('/')[2] === 'comments';
 async function commentOk(u, p, write, body) {
@@ -335,6 +366,7 @@ app.get('/api/time', (req, res) => res.json({ now: Number(process.env.FAKE_NOW_M
 app.get('/shim.js', (req, res) => res.type('js').sendFile(path.join(__dirname, 'public', 'shim.js')));
 
 app.get('/auth/telegram', async (req, res) => {
+  if (!rateOk('a:' + req.ip, 30, 10 * 60 * 1000)) return res.status(429).send(page('Quá nhiều lần thử', '<h1>Thử quá nhiều lần</h1><p>Vui lòng đợi vài phút rồi thử lại.</p>'));
   if (!verifyTelegram(req.query)) return res.status(403).send(page('Lỗi', '<h1>Đăng nhập không hợp lệ</h1><a class="b" href="/">Thử lại</a>'));
   await loginAs(res, req.query);
 });
@@ -358,6 +390,7 @@ api.use(async (req, res, next) => {
 api.get('/me', (req, res) => res.json({ id: req.user.id, name: req.user.name, role: req.user.head ? 'head' : req.user.deputy ? 'deputy' : 'member', admin: !!req.user.admin, field: req.user.field ? req.user.dept : null, ok: req.user.ok }));
 api.get('/fields', (req, res) => res.json(Object.entries(DEPUTY_FIELD).map(([id, name]) => ({ id, name }))));   // mảng của phó phòng
 api.use((req, res, next) => (req.path === '/me' || req.user.ok) ? next() : res.status(403).json({ error: 'pending' }));
+api.use((req, res, next) => (req.method === 'GET' || rateOk('w:' + req.user.id, 300, 60000)) ? next() : res.status(429).json({ error: 'too_many' }));
 
 api.get('/events', (req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -386,6 +419,7 @@ api.put('/doc', express.json({ limit: '1mb' }), async (req, res) => {
   const p = await pathOk(req, res, false); if (!p) return;
   if (!(await fieldOk(req.user, p, true, req.body)) || !(await assignOk(req.user, p, true, req.body)) || !(await commentOk(req.user, p, true, req.body))) return res.status(403).json({ error: 'forbidden' });
   if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) return res.status(400).json({ error: 'bad body' });
+  { const bad = await guardTaskFields(req.user, p, req.body); if (bad) return res.status(400).json({ error: bad }); }
   await guardTaskDue(req.user, p, req.body);
   const isAnn = p.startsWith('announcements/');
   const wantTg = isAnn && req.body.tg === true;
