@@ -180,7 +180,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
-const today=()=>ymd(new Date());
+const today=()=>{const v=new Date(Date.now()+(window.PHAPCHE_SKEW||0)+7*3600e3);return v.getUTCFullYear()+"-"+pad(v.getUTCMonth()+1)+"-"+pad(v.getUTCDate())};
 const curMonth=()=>today().slice(0,7);
 const addMonth=(m,k)=>{const[y,mo]=m.split("-").map(Number);const d=new Date(y,mo-1+k,1);return d.getFullYear()+"-"+pad(d.getMonth()+1)};
 const mLabel=m=>"Tháng "+Number(m.slice(5))+"/"+m.slice(0,4);
@@ -466,7 +466,7 @@ function vHome0(){
   const notes=S.notes.filter(n=>!n.done&&inScope(n.owner)).sort((a,b)=>(b.level==="urgent")-(a.level==="urgent")||b.createdAt-a.createdAt);
   return `<div class="grid kpis" style="margin-bottom:12px">
    <div class="card kpi"><div class="v">${ts.length}</div><div class="l">Công việc trong tháng</div></div>
-   <div class="card kpi"><div class="v" style="color:var(--ok)">${done}</div><div class="l">Đã hoàn thành (${pct}%)</div></div>
+   <div class="card kpi"><div class="v" style="color:var(--ok)">${done}</div><div class="l">Đã hoàn thành</div></div>
    <div class="card kpi"><div class="v">${ts.filter(t=>t.status==="doing").length}</div><div class="l">Đang thực hiện</div></div>
    <div class="card kpi"><div class="v" style="color:${over?"var(--bad)":"inherit"}">${over}</div><div class="l">Quá hạn</div></div>
    <div class="card kpi"><div class="v" style="color:#e0a100">${imp.length}</div><div class="l">Việc ưu tiên chưa xong</div></div></div>
@@ -498,7 +498,7 @@ function vTasks0(){
   let body;
   if(U.view==="board"){
     body=`<div class="board">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||list.some(t=>t.status===k)).map(([k,v])=>{const c=list.filter(t=>t.status===k);return `<div class="col"><h4><span>${v}</span><span class="mut">${c.length}</span></h4>${c.map(t=>taskCard(t,true)).join("")}</div>`}).join("")}</div>`;
-  }else if(U.view==="cal")body=vCal();else body=list.length?list.map(t=>taskCard(t)).join(""):`<div class="card empty">${all.length?"Không có công việc khớp bộ lọc.":"Chưa có công việc nào trong tháng này."}<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button></div>`;
+  }else if(U.view==="cal")body=vCal();else if(U.view==="week")body=vWeek();else body=list.length?list.map(t=>taskCard(t)).join(""):`<div class="card empty">${all.length?"Không có công việc khớp bộ lọc.":"Chưa có công việc nào trong tháng này."}<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button></div>`;
   return `${U.view==="list"?remindBlock()+prioCard():""}<div class="tools">
     <input type="search" id="q" placeholder="Tìm kiếm công việc…" value="${esc(U.q)}">
     <select data-act="fs">${opt(Object.entries(STATUS),U.fs,"Mọi trạng thái")}</select>
@@ -507,7 +507,7 @@ function vTasks0(){
     <label><input type="checkbox" data-act="fi" ${U.fi?"checked":""}> ★ Ưu tiên</label>
     <label><input type="checkbox" data-act="fh" ${U.hideDone?"checked":""}> Ẩn đã xong</label>
     <span style="flex:1"></span>
-    <button class="btn ${U.view==="list"?"pri":""}" data-act="view" data-v="list">Danh sách</button><button class="btn ${U.view==="board"?"pri":""}" data-act="view" data-v="board">Bảng kanban</button><button class="btn ${U.view==="cal"?"pri":""}" data-act="view" data-v="cal">📅 Lịch tháng</button></div>${body}`;
+    <button class="btn ${U.view==="list"?"pri":""}" data-act="view" data-v="list">Danh sách</button><button class="btn ${U.view==="board"?"pri":""}" data-act="view" data-v="board">Bảng kanban</button><button class="btn ${U.view==="cal"?"pri":""}" data-act="view" data-v="cal">📅 Lịch tháng</button><button class="btn ${U.view==="week"?"pri":""}" data-act="view" data-v="week">🗓 Kế hoạch tuần</button></div>${body}`;
 }
 function dayHead(d){
   const l=Lunar.from(d.getDate(),d.getMonth()+1,d.getFullYear());
@@ -555,12 +555,12 @@ function buildReport(m){
   const s=stats(m);const L=[];
   const line=(t,suf)=>`  - ${t.important?"[★] ":""}${t.title}${t.assignee?" ("+t.assignee+")":""}${t.due?" – hạn "+fdate(t.due):""}${suf||""}${hasEx(t)?"\n      Giải trình: "+exText(t).replace(/\n/g," "):(needsExplain(t)?"\n      Giải trình: (chưa có)":"")}`;
   L.push("BÁO CÁO TỔNG KẾT CÔNG VIỆC "+mLabel(m).toUpperCase()+" – BAN PHÁP CHẾ","");
-  L.push("I. TỔNG QUAN","- Tổng số công việc: "+s.ts.length,"- Hoàn thành: "+s.done.length+" ("+s.rate+"%) – đúng hạn: "+s.onTime.length+", trễ hạn: "+s.late.length,"- Chưa hoàn thành: "+s.open.length+" (quá hạn: "+s.overdue.length+", đã chuyển tháng sau: "+s.carried.length+")","- Công việc ưu tiên: "+s.imp.length+", đã hoàn thành "+s.imp.filter(t=>t.status==="done").length,"");
+  L.push("I. TỔNG QUAN","- Tổng số công việc: "+s.ts.length,"- Hoàn thành: "+s.done.length+" – đúng hạn: "+s.onTime.length+", trễ hạn: "+s.late.length,"- Chưa hoàn thành: "+s.open.length+" (quá hạn: "+s.overdue.length+", đã chuyển tháng sau: "+s.carried.length+")","- Công việc ưu tiên: "+s.imp.length+", đã hoàn thành "+s.imp.filter(t=>t.status==="done").length,"");
   L.push("II. KẾT QUẢ THEO NHÓM VIỆC");s.byCat.forEach(([k,v])=>L.push("- "+k+": "+v.d+"/"+v.n+" hoàn thành"));L.push("");
   L.push("III. KẾT QUẢ THEO NGƯỜI PHỤ TRÁCH");s.byWho.forEach(([k,v])=>L.push("- "+k+": "+v.d+"/"+v.n+" hoàn thành"));L.push("");
   L.push("IV. CÔNG VIỆC ĐÃ HOÀN THÀNH ("+s.done.length+")");s.done.sort(sortTasks).forEach(t=>L.push(line(t)));if(!s.done.length)L.push("  (không có)");L.push("");
   L.push("V. CÔNG VIỆC CHƯA HOÀN THÀNH ("+s.open.length+")");s.open.sort(sortTasks).forEach(t=>L.push(line(t," – "+STATUS[t.status]+(t.carried?" → đã chuyển sang "+mLabel(t.carried):""))));if(!s.open.length)L.push("  (không có)");L.push("");
-  L.push("VI. NỘI DUNG NỔI BẬT",secText(m,"highlights"),"","VII. KHÓ KHĂN, VƯỚNG MẮC",secText(m,"issues"),"","VIII. ĐỀ XUẤT, KIẾN NGHỊ",secText(m,"proposals"),"","IX. KẾ HOẠCH TRỌNG TÂM THÁNG SAU",secText(m,"nextPlan"));
+  L.push("VI. NỘI DUNG NỔI BẬT",secText(m,"highlights"),"","VII. KHÓ KHĂN, VƯỚNG MẮC",secText(m,"issues"),"","VIII. ĐỀ XUẤT, KIẾN NGHỊ",secText(m,"proposals"),"","IX. KẾ HOẠCH TRỌNG TÂM THÁNG SAU",secText(m,"nextPlan"));L.push(...planReportLines(m));
   return L.join("\n");
 }
 function vSum(){
@@ -571,7 +571,7 @@ function vSum(){
   const ta=(k,l,ph)=>allv?"":`<label class="mut" style="display:block;margin-top:8px">${l}</label><textarea class="big" data-keep data-rf="${k}" ${ro?"readonly":""} placeholder="${ph}">${esc(r[k]||"")}</textarea>`;
   return `<div class="grid kpis" style="margin-bottom:12px">
    <div class="card kpi"><div class="v">${s.ts.length}</div><div class="l">Tổng công việc</div></div>
-   <div class="card kpi"><div class="v" style="color:var(--ok)">${s.rate}%</div><div class="l">Tỷ lệ hoàn thành (${s.done.length}/${s.ts.length})</div></div>
+   <div class="card kpi"><div class="v" style="color:var(--ok)">${s.done.length}/${s.ts.length}</div><div class="l">Đã hoàn thành</div></div>
    <div class="card kpi"><div class="v">${s.onTime.length}</div><div class="l">Hoàn thành đúng hạn</div></div>
    <div class="card kpi"><div class="v" style="color:${s.late.length?"var(--warn)":"inherit"}">${s.late.length}</div><div class="l">Hoàn thành trễ hạn</div></div>
    <div class="card kpi"><div class="v" style="color:${s.pending.length?"var(--bad)":"inherit"}">${s.pending.length}</div><div class="l">Tồn chưa xong (chưa chuyển)</div></div></div>
@@ -650,7 +650,7 @@ function openTask(id,presetOwner){
    <label class="w">Tên công việc *<input id="f_title" value="${esc(D.title)}" placeholder="VD: Thẩm định hợp đồng thuê văn phòng…"></label>
    ${HEAD&&mode==="db"?`<label class="w">📌 Giao cho thành viên${ROLE==="deputy"?`<small class="mut" style="font-weight:400"> · việc giao đi sẽ thuộc nhóm “${esc(DEPT)}”</small>`:""}<select id="f_owner">${[...new Set([...owners(),D.owner])].map(o=>`<option value="${esc(o)}" ${D.owner===o?"selected":""}>${esc(wn(o))}${o===ME?" (tôi)":""}</option>`).join("")}</select></label>`:""}
    <label>Nhóm việc *<select id="f_cat" required><option value="">— Chọn nhóm (bắt buộc) —</option>${[...CATS,...(D.category&&!CATS.includes(D.category)?[D.category]:[])].map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
-   <label>Người phụ trách<input id="f_who" list="people" value="${esc(D.assignee)}"><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
+   <label>Người phụ trách${D.assignedBy&&D.assignedBy!==ME?" <small>(do người giao đặt, không sửa)</small>":""}<input id="f_who" list="people" value="${esc(D.assignee)}" ${D.assignedBy&&D.assignedBy!==ME?"disabled":""}><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
    <label>Mức độ ưu tiên<select id="f_pri">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${D.priority===k?"selected":""}>${v}</option>`).join("")}</select></label>
    <label>Trạng thái<select id="f_st">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===D.status).map(([k,v])=>`<option value="${k}" ${D.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
    <label>Hạn hoàn thành${HASAPI&&t&&t.owner===ME&&ROLE!=="head"&&t.due?' <small>(đổi bằng nút “Đổi hạn” trên thẻ việc)</small>':""}<input type="date" id="f_due" value="${esc(D.due)}" ${HASAPI&&t&&t.owner===ME&&ROLE!=="head"&&t.due?"disabled":""}></label>
@@ -759,8 +759,8 @@ function copyText(t){
 function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("Đã sao chép")}catch(e){toast("Hãy chọn và sao chép thủ công")}a.remove()}
 function csvOf(m){
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const rows=[["Thành viên","Công việc","Nhóm việc","Người phụ trách","Ưu tiên","Quan trọng","Trạng thái","Hạn","Ngày hoàn thành","Ghi chú","Số tài liệu","Giải trình trễ hạn/tồn"]];
-  monthTasks(m).sort(sortTasks).forEach(t=>rows.push([wn(t.owner),t.title,t.category,t.assignee,PRI[t.priority],t.important?"Có":"",STATUS[t.status],t.due,t.doneAt?t.doneAt.slice(0,10):"",t.note,(t.attachments||[]).length,t.explain?exText(t):""]));
+  const rows=[["Thành viên","Công việc","Nhóm việc","Người phụ trách","Ưu tiên","Quan trọng","Trạng thái","Hạn","Ngày hoàn thành","Ghi chú","Số tài liệu","Giải trình trễ hạn/tồn","Hạn gốc","Số lần lùi hạn"]];
+  monthTasks(m).sort(sortTasks).forEach(t=>rows.push([wn(t.owner),t.title,t.category,t.assignee,PRI[t.priority],t.important?"Có":"",STATUS[t.status],t.due,t.doneAt?t.doneAt.slice(0,10):"",t.note,(t.attachments||[]).length,t.explain?exText(t):"",t.due0||t.due,(t.shifts||[]).length]));
   return "﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n");
 }
 function docOf(m){
@@ -769,12 +769,12 @@ function docOf(m){
   const p=k=>`<p>${esc(secText(m,k)).replace(/\n/g,"<br>")}</p>`;
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Báo cáo ${esc(mLabel(m))}</title></head><body style="font-family:'Times New Roman';font-size:13pt">
   <h2 style="text-align:center">BÁO CÁO TỔNG KẾT CÔNG VIỆC ${esc(mLabel(m).toUpperCase())}<br>BAN PHÁP CHẾ</h2>
-  <h3>I. Tổng quan</h3><ul><li>Tổng số công việc: ${s.ts.length}</li><li>Hoàn thành: ${s.done.length} (${s.rate}%) – đúng hạn ${s.onTime.length}, trễ hạn ${s.late.length}</li><li>Chưa hoàn thành: ${s.open.length} (quá hạn ${s.overdue.length}, chuyển tháng sau ${s.carried.length})</li><li>Công việc ưu tiên: ${s.imp.length}, hoàn thành ${s.imp.filter(t=>t.status==="done").length}</li></ul>
+  <h3>I. Tổng quan</h3><ul><li>Tổng số công việc: ${s.ts.length}</li><li>Hoàn thành: ${s.done.length} – đúng hạn ${s.onTime.length}, trễ hạn ${s.late.length}</li><li>Chưa hoàn thành: ${s.open.length} (quá hạn ${s.overdue.length}, chuyển tháng sau ${s.carried.length})</li><li>Công việc ưu tiên: ${s.imp.length}, hoàn thành ${s.imp.filter(t=>t.status==="done").length}</li></ul>
   <h3>II. Kết quả theo nhóm việc</h3><ul>${s.byCat.map(([k,v])=>`<li>${esc(k)}: ${v.d}/${v.n}</li>`).join("")}</ul>
   <h3>III. Kết quả theo người phụ trách</h3><ul>${s.byWho.map(([k,v])=>`<li>${esc(k)}: ${v.d}/${v.n}</li>`).join("")}</ul>
   <h3>IV. Công việc đã hoàn thành</h3>${tb(s.done.sort(sortTasks))}
   <h3>V. Công việc chưa hoàn thành</h3>${tb(s.open.sort(sortTasks))}
-  <h3>VI. Nội dung nổi bật</h3>${p("highlights")}<h3>VII. Khó khăn, vướng mắc</h3>${p("issues")}<h3>VIII. Đề xuất, kiến nghị</h3>${p("proposals")}<h3>IX. Kế hoạch trọng tâm tháng sau</h3>${p("nextPlan")}</body></html>`;
+  <h3>VI. Nội dung nổi bật</h3>${p("highlights")}<h3>VII. Khó khăn, vướng mắc</h3>${p("issues")}<h3>VIII. Đề xuất, kiến nghị</h3>${p("proposals")}<h3>IX. Kế hoạch trọng tâm tháng sau</h3>${p("nextPlan")}${planReportHtml(m)}</body></html>`;
 }
 async function carryOver(){
   const m=U.month,nm=addMonth(m,1);const s=stats(m);if(!s.pending.length)return;
@@ -818,7 +818,7 @@ document.addEventListener("click",async e=>{
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
     case"stepdone":{const t=find(id);const i=+el.dataset.i;if(t&&t.checklist&&t.checklist[i]){const prev=clean(t),c=clean(t);c.checklist[i].done=true;save("tasks",c);utoast("Đã hoàn thành bước “"+t.checklist[i].t+"”",()=>save("tasks",prev))}break}
     case"finish":{const t=find(id);if(t){const prev=clean(t),c=clean(t);applyStatus(c,"done");save("tasks",c);utoast("Đã hoàn thành “"+t.title+"”",()=>save("tasks",prev))}break}
-    case"pdone":case"pdel":case"padd":case"pfree":case"paddt":case"xadd":case"psend":case"asx":case"satoff":await actPlan(a,id,el);break;
+    case"pdone":case"pdel":case"padd":case"pfree":case"paddt":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
     case"pwho":U.who=id;render();break;
     case"shift":openShift(id);break;
     case"shiftgo":await shiftGo(id);break;
@@ -887,7 +887,13 @@ async function resolveNames(){
 /* ============ Kế hoạch ngày, đổi hạn, hoàn tác (chèn vào index.html bởi build_real.py) ============ */
 const HASAPI=!!window.PHAPCHE_TG;                       // chỉ chạy đủ tính năng khi có máy chủ riêng (Railway)
 const addD=(x,n)=>{const d=new Date(x+"T12:00:00");d.setDate(d.getDate()+n);return ymd(d)};
-const tom=o=>{const n=addD(today(),1),d=new Date(n+"T12:00:00").getDay();return d===0?addD(n,1):(d===6&&((S.plans[o||ME]||{})[n]||{}).off)?addD(n,2):n};   // thứ Sáu → thứ Bảy, thứ Bảy → thứ Hai
+const nowMs=()=>Date.now()+(window.PHAPCHE_SKEW||0);
+S.holidays=[];
+const holOf=d=>(S.holidays.find(x=>x&&x.d===d)||{}).name;
+const offDay=(o,d)=>!!(((S.plans[o]||{})[d])||{}).off;
+const workDay=(o,d)=>new Date(d+"T12:00:00").getDay()!==0&&!holOf(d)&&!offDay(o,d);
+const tom=o=>{let n=addD(today(),1);for(let i=0;i<70&&!workDay(o||ME,n);i++)n=addD(n,1);return n};   // ngày làm việc kế tiếp (bỏ Chủ nhật, ngày lễ, ngày báo nghỉ)
+const CATSEL=(id,val)=>`<select id="${id}" style="border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px"><option value="">— Nhóm việc —</option>${CATS.map(c=>`<option ${c===val?"selected":""}>${esc(c)}</option>`).join("")}</select>`;
 S.plans={};
 const SHIFT_MAX=7;
 /* ----- tài liệu kế hoạch ngày: members/<uid>/plans/<yyyy-mm-dd> ----- */
@@ -902,30 +908,30 @@ function itemDone(x){if(x.done)return true;const t=taskOf(x.ref);if(!t)return fa
   if(x.step){const c=(t.checklist||[]).find(c=>c&&c.t===x.t);return !!(c&&c.done)}return false}
 const liveTasks=o=>S.tasks.filter(t=>t.owner===o&&t.status!=="done"&&!t.carried);
 function dueItems(o,d,from){const hit=x=>from?(x>from&&x<=d):x===d;return liveTasks(o).flatMap(t=>{const a=[];
-  if(hit(t.due))a.push({key:"t:"+t.id,t:t.title,ref:t.id,why:"Hạn công việc ngày mai"});
-  (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&hit(c.due))a.push({key:"s:"+t.id+":"+i,t:c.t,ref:t.id,step:true,parent:t.title,why:"Hạn bước ngày mai"})});return a})}
+  if(hit(t.due))a.push({key:"t:"+t.id,t:t.title,ref:t.id,cat:t.category||"",why:"Hạn công việc ngày mai"});
+  (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&hit(c.due))a.push({key:"s:"+t.id+":"+i,t:c.t,ref:t.id,cat:t.category||"",step:true,parent:t.title,why:"Hạn bước ngày mai"})});return a})}
 function todayItems(o){const T0=today(),p=planOf(o,T0),seen=new Set(),out=[];
-  p.items.forEach(x=>{seen.add(x.t);out.push({kind:"m",id:x.id,t:x.t,done:itemDone(x),ref:x.ref,step:x.step})});
+  p.items.forEach(x=>{seen.add(x.t);out.push({kind:"m",id:x.id,t:x.t,done:itemDone(x),ref:x.ref,step:x.step,cat:x.cat||((taskOf(x.ref)||{}).category)||""})});
   liveTasks(o).forEach(t=>{
-    if(t.due&&t.due<=T0&&!seen.has(t.title)){seen.add(t.title);out.push({kind:"t",id:t.id,t:t.title,late:t.due<T0,due:t.due})}
-    (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&c.due&&c.due<=T0&&!seen.has(c.t)){seen.add(c.t);out.push({kind:"s",id:t.id,si:i,t:c.t,parent:t.title,late:c.due<T0,due:c.due})}})});
+    if(t.due&&t.due<=T0&&!seen.has(t.title)){seen.add(t.title);out.push({kind:"t",id:t.id,t:t.title,cat:t.category||"",late:t.due<T0,due:t.due})}
+    (t.checklist||[]).forEach((c,i)=>{if(c&&!c.done&&c.due&&c.due<=T0&&!seen.has(c.t)){seen.add(c.t);out.push({kind:"s",id:t.id,si:i,t:c.t,cat:t.category||"",parent:t.title,late:c.due<T0,due:c.due})}})});
   return out}
 function tomorrowItems(o){
   const p=planOf(o,tom(o));
-  if(p.locked)return p.items.map(x=>({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,parent:(taskOf(x.ref)||{}).title}));
+  if(p.locked)return p.items.map(x=>({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,cat:x.cat||"",parent:(taskOf(x.ref)||{}).title}));
   const seen=new Set(p.items.map(x=>x.t)),out=[];
-  todayItems(o).filter(x=>!x.done).forEach(x=>{const key="c:"+x.kind+x.id+(x.si!=null?":"+x.si:"");if(!p.removed.includes(key)&&!seen.has(x.t)){seen.add(x.t);out.push({key,id:x.kind==="m"?x.id:null,t:x.t,ref:x.ref||(x.kind!=="m"?x.id:null),carry:true,step:x.kind==="s"||!!x.step,parent:x.parent})}});
+  todayItems(o).filter(x=>!x.done).forEach(x=>{const key="c:"+x.kind+x.id+(x.si!=null?":"+x.si:"");if(!p.removed.includes(key)&&!seen.has(x.t)){seen.add(x.t);out.push({key,id:x.kind==="m"?x.id:null,t:x.t,ref:x.ref||(x.kind!=="m"?x.id:null),carry:true,cat:x.cat||"",step:x.kind==="s"||!!x.step,parent:x.parent})}});
   dueItems(o,tom(o),today()).forEach(x=>{if(!p.removed.includes(x.key)&&!seen.has(x.t)){seen.add(x.t);out.push(Object.assign({auto:true},x))}});
-  p.items.forEach(x=>out.push({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,parent:(taskOf(x.ref)||{}).title}));
+  p.items.forEach(x=>out.push({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,cat:x.cat||"",parent:(taskOf(x.ref)||{}).title}));
   return out}
-const lockedNow=()=>{const n=new Date();return n.getHours()*60+n.getMinutes()>=1050};   // 17:30
+const lockedNow=()=>{const v=new Date(nowMs()+7*3600e3);return v.getUTCHours()*60+v.getUTCMinutes()>=1050};   // 17:30
 const locked=o=>lockedNow()||!!planOf(o||ME,tom(o)).locked;
 const asxN=(o,m)=>S.tasks.filter(t=>t.owner===o&&t.assignedBy&&t.asX&&(!m||t.month===m)).length;
 function deadline(o){const T=tom(o),p=planOf(o,T);const dow=new Date(today()+"T12:00:00").getDay();
   const sat=addD(today(),1),off=dow===5&&!!planOf(o,sat).off;
   const satBox=dow===5&&!lockedNow()?`<div class="row" style="margin-top:8px"><b>Thứ Bảy (${fdate(sat)}) bạn:</b><button class="btn sm ${off?"":"pri"}" data-act="satoff" data-v="work">Có đi làm</button><button class="btn sm ${off?"pri":""}" data-act="satoff" data-v="off">Nghỉ</button><span class="mut" style="font-size:14px">${off?"Nghỉ thứ Bảy: hôm nay khai kế hoạch cho thứ Hai.":"Đi làm thứ Bảy: hôm nay khai kế hoạch cho thứ Bảy."}</span></div>`:"";
   if(p.declared)return`<div class="alert" style="border-left-color:var(--ok)">✓ Đã khai báo kế hoạch ${fdate(T)}${locked(o)?" (đã chốt lúc 17:30)":". Bạn còn sửa được đến 17:30."}${satBox}</div>`;
-  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(T)}</b>${dow===5?(off?" (thứ Sáu nghỉ thứ Bảy nên khai cho thứ Hai)":" (thứ Sáu khai cho thứ Bảy)"):dow===6?" (thứ Bảy khai cho thứ Hai)":""} trước <b>17:30</b>. Bản nháp đã điền sẵn từ các việc có lịch, bạn kiểm tra, bổ sung rồi bấm “Gửi kế hoạch”. Bot nhắc lúc 17:00.${satBox}</div>`;
+  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(T)}</b>${T!==addD(today(),1)?" (ngày làm việc kế tiếp của bạn; các ngày giữa là ngày nghỉ)":""} trước <b>17:30</b>. Bản nháp đã điền sẵn từ các việc có lịch, bạn kiểm tra, bổ sung rồi bấm “Gửi kế hoạch”. Bot nhắc lúc 17:00.${satBox}</div>`;
   return`<div class="alert info">🔒 Đã quá 17:30: bản nháp được <b>tự chốt</b> làm kế hoạch ${fdate(T)}. Sáng mai bạn vẫn bổ sung được ở mục “Việc hôm nay”.</div>`}
 const asgTag=ref=>{const tk=taskOf(ref);return tk&&tk.assignedBy?`<span class="tag asg asg-${tk.assignedRole||"x"}">📌 ${ASGL[tk.assignedRole]||"Được giao"}</span> `:""};
 const INP='style="flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px"';
@@ -950,15 +956,15 @@ function planCard(o,ro){
   let h=ro?`<div class="alert info">👁 Bạn đang xem kế hoạch ngày của <b>${esc(wn(o))}</b> (chỉ xem).</div>`:deadline(o);
   h+=`<div class="grid two" style="margin-bottom:12px"><div class="card"><h3>📅 Việc hôm nay (${fdate(T0)})</h3>`+
    (td.length?td.map(tdRow).join(""):`<div class="mut">Hôm nay chưa có việc nào. Việc có hạn hôm nay sẽ tự hiện ở đây.</div>`)+
-   ex.map(x=>`<div class="note"><div class="tx">${esc(x.t)} <span class="tag">phát sinh</span></div></div>`).join("")+
    `<div class="mut" style="font-size:14px;margin-top:6px">Việc được giao mặc định tính là kế hoạch; bấm “Tính” để chuyển sang phát sinh nếu cần. Việc có hạn hôm nay, việc quá hạn và bước checklist đến hạn tự đưa vào đây. Việc chưa xong cuối ngày tự chuyển sang ngày mai.</div>
-   ${!ro&&!p.declared&&!p.locked?`<div class="alert info" style="margin:10px 0 0">Hôm qua chưa khai báo kế hoạch? Thêm việc vào hôm nay ngay tại đây.<div class="row" style="margin-top:6px"><input id="tf" placeholder="Việc làm trong hôm nay…" ${INP}><button class="btn pri" data-act="paddt">Thêm vào hôm nay</button></div></div>`:""}</div>
-   <div class="card"><h3>➕ Việc phát sinh ngoài kế hoạch</h3>${ro?`<div class="mut">${ex.length?ex.length+" việc phát sinh hôm nay.":"Chưa có việc phát sinh hôm nay."}</div>`:`<div class="mut" style="font-size:14px;margin-bottom:8px">Ghi nhận ngay khi phát sinh.</div>
-   <div class="row"><input id="xt" placeholder="Tên việc phát sinh hôm nay…" ${INP} data-keep-enter="1"><button class="btn pri" data-act="xadd">Ghi nhận</button></div>`}</div></div>`;
+   ${!ro&&!p.declared&&!p.locked?`<div class="alert info" style="margin:10px 0 0">Hôm qua chưa khai báo kế hoạch? Thêm việc vào hôm nay ngay tại đây.<div class="row" style="margin-top:6px"><input id="tf" placeholder="Việc làm trong hôm nay…" ${INP}>${CATSEL("tc","")}<button class="btn pri" data-act="paddt">Thêm vào hôm nay</button></div></div>`:""}</div>
+   <div class="card"><h3>⚡ Việc phát sinh trong ngày</h3>${ro?"":`<div class="mut" style="font-size:14px;margin-bottom:8px">Việc phải hoàn thành gấp ngay trong ngày, không phải việc làm nhiều ngày (việc nhiều ngày hãy tạo ở tab Công việc). Ghi nhận ngay khi phát sinh.</div>
+   <div class="row"><input id="xt" placeholder="Tên việc phát sinh hôm nay…" ${INP} data-keep-enter="1">${CATSEL("xc","")}<button class="btn pri" data-act="xadd">Ghi nhận</button></div>`}
+   ${ex.length?ex.map(x=>U.xe===x.id&&!ro?`<div class="note" style="display:block"><div class="row"><input id="xe_t" value="${esc(x.t)}" ${INP}>${CATSEL("xe_c",x.cat||"")}<button class="btn sm pri" data-act="xsave" data-id="${x.id}">Lưu</button><button class="btn sm" data-act="xcancel">Huỷ</button></div></div>`:`<div class="note ${x.done?"fin":""}"><div class="tx">${esc(x.t)} ${x.cat?`<span class="tag">${esc(x.cat)}</span> `:""}<span class="tag med">phát sinh</span>${x.done?' <span class="tag done">Xong</span>':""}</div>${ro?"":`<div class="row" style="gap:6px"><button class="btn sm ${x.done?"":"pri"}" data-act="xdone" data-id="${x.id}">${x.done?"↩ Bỏ xong":"✓ Xong"}</button><button class="btn sm" data-act="xedit" data-id="${x.id}">Sửa</button><button class="btn sm danger" data-act="xdel" data-id="${x.id}">✕</button></div>`}</div>`).join(""):`<div class="mut" style="margin-top:8px">Chưa có việc phát sinh hôm nay.</div>`}</div></div>`;
   h+=`<div class="card" style="margin-bottom:12px"><h3>🌙 Kế hoạch ngày mai (${fdate(N)}) ${pn.declared?'<span class="tag done">đã gửi</span>':locked(o)?'<span class="tag">tự chốt bản nháp</span>':'<span class="tag med">bản nháp điền sẵn</span>'}</h3>`+
    (items.length?items.map(x=>`<div class="note"><div class="tx">${esc(x.step?"☑ "+x.t:x.t)} ${x.step?`<span class="mut" style="font-size:14px">(bước của “${esc(x.parent||"")}”)</span>`:""} ${asgTag(x.ref)}${x.carry?'<span class="tag">↪ tự chuyển từ hôm nay</span>':""}${x.auto?`<span class="tag med">⏰ ${esc(x.why)}</span>`:""}</div>${canEdit?`<button class="btn sm danger" data-act="pdel" data-id="${esc(x.key)}">✕</button>`:""}</div>`).join(""):`<div class="mut">Chưa có việc nào.</div>`)+
    (canEdit?`<div class="mut" style="font-size:14px;margin-top:10px">Thêm từ việc đang làm:</div><div class="row" style="margin-top:4px">${sug.map(t=>`<button class="btn sm" data-act="padd" data-id="${t.id}">+ ${esc(t.title.length>42?t.title.slice(0,42)+"…":t.title)}</button>`).join("")||'<span class="mut">Đã thêm hết.</span>'}</div>
-   <div class="row" style="margin-top:8px"><input id="pf" placeholder="…hoặc gõ việc khác" ${INP} data-keep-enter="1"><button class="btn" data-act="pfree">Thêm</button></div>
+   <div class="row" style="margin-top:8px"><input id="pf" placeholder="…hoặc gõ việc khác" ${INP} data-keep-enter="1">${CATSEL("pc","")}<button class="btn" data-act="pfree">Thêm</button></div>
    <div class="row" style="margin-top:10px"><button class="btn pri" data-act="psend">${pn.declared?"Gửi lại kế hoạch":"Gửi kế hoạch ngày mai"}</button><span class="mut" style="font-size:14px">Việc bổ sung trước 17:30 tính là <b>theo kế hoạch</b>. Việc thêm sau khi chốt tính là <b>phát sinh</b>.</span></div>`:(ro?"":`<div class="mut" style="font-size:14px;margin-top:8px">🔒 Kế hoạch đã chốt. Việc thêm từ giờ ghi ở ô “Việc phát sinh”.</div>`))+`</div>`;
   return h}
 function teamPlanCard(){
@@ -972,7 +978,13 @@ function teamPlanCard(){
   <div class="card" style="margin-bottom:12px"><h3>⚠ Việc quá hạn cần chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>'}</div>`}
 /* ----- đổi hạn: cộng dồn từ hạn gốc, quá 7 ngày phải trưởng ban duyệt ----- */
 const apiErr=e=>{try{return JSON.parse(e.message).error||e.message}catch(x){return e&&e.message||"Lỗi"}};
-const shiftBtn=t=>(HASAPI&&mode==="db"&&t.owner===ME&&ROLE!=="head"&&t.status!=="done"&&!t.shiftPend&&t.due)?`<button class="btn sm" data-act="shift" data-id="${t.id}">⏪ Đổi hạn</button>`:"";
+const lastShift=t=>(t.shifts||[])[(t.shifts||[]).length-1];
+const mineShift=t=>HASAPI&&mode==="db"&&t.owner===ME&&ROLE!=="head";
+const shiftBtn=t=>{if(!mineShift(t))return"";let h="";
+  if(t.status!=="done"&&!t.shiftPend&&t.due)h+=`<button class="btn sm" data-act="shift" data-id="${t.id}">⏪ Đổi hạn</button>`;
+  if(t.shiftPend)h+=`<button class="btn sm" data-act="shiftcancel" data-id="${t.id}">↩ Rút đề nghị lùi hạn</button>`;
+  const e=lastShift(t);if(e&&e.s==="auto"&&t.due===e.to&&nowMs()-e.at<600000)h+=`<button class="btn sm" data-act="shiftundo" data-id="${t.id}" title="Trong 10 phút sau khi lùi">↩ Hoàn tác lùi hạn</button>`;
+  return h};
 const shiftTag=t=>{let h="";if(t.due0&&t.due>t.due0)h+=`<span class="tag" title="Hạn gốc ${fdate(t.due0)}">⏪ đã lùi ${dayDiff(t.due,t.due0)} ngày (hạn gốc ${fdate(t.due0)})</span>`;if(t.shiftPend)h+=`<span class="tag med">⏳ Chờ trưởng ban duyệt lùi đến ${fdate(t.shiftPend.to)}</span>`;return h};
 const pendList=()=>S.tasks.filter(t=>t.shiftPend);
 const pendCount=()=>ROLE==="head"?pendList().length:0;
@@ -993,21 +1005,28 @@ function approvalCard(){const l=pendList();
 function fyiCard(){const lim=Date.now()-14*864e5;const l=S.tasks.filter(t=>t.owner!==ME&&t.category===DEPT&&(t.shiftPend||(t.shifts||[]).some(e=>e.at>lim)));
   return`<div class="card" style="margin-bottom:12px"><h3>🔔 Lùi hạn trong mảng ${esc(DEPT)} (chỉ thông báo)</h3><div class="mut" style="font-size:14px;margin-bottom:6px">Chỉ trưởng ban duyệt lùi hạn quá 7 ngày. Bạn nhận thông báo để theo dõi. Hiển thị các lần lùi trong 14 ngày gần đây.</div>${l.length?l.map(t=>`<div class="note"><div class="tx"><b>${esc(t.title)}</b> <span class="tag">${esc(wn(t.owner))}</span><div class="mut" style="font-size:14px">${t.shiftPend?`Xin lùi đến ${fdate(t.shiftPend.to)} · `:`Hạn hiện tại ${fdate(t.due)} · `}hạn gốc ${fdate(t.due0||t.due)}</div></div>${t.shiftPend?'<span class="tag med">chờ trưởng ban duyệt</span>':'<span class="tag done">đã cập nhật</span>'}</div>`).join(""):'<div class="mut">Chưa có.</div>'}</div>`}
 /* ----- Tổng kết: kế hoạch ngày, việc phát sinh, số lần lùi hạn ----- */
-function planStatsCard(){
-  if(mode!=="db"||!HASAPI)return"";const m=U.month;
+function planRows(m){
   const list=ROLE==="member"?[ME]:owners().filter(o=>!(ROLE==="head"&&o===ME));
   const see=o=>ROLE==="head"||o===ME;
-  const rows=list.map(o=>{const docs=Object.entries(S.plans[o]||{}).filter(([d])=>d.slice(0,7)===m).map(x=>x[1]);
+  return list.map(o=>{const docs=Object.entries(S.plans[o]||{}).filter(([d])=>d.slice(0,7)===m).map(x=>x[1]);
     const plan=docs.reduce((a,p)=>a+(p.items||[]).length,0),extra=docs.reduce((a,p)=>a+(p.extras||[]).length,0)+asxN(o,m);
     const done=docs.reduce((a,p)=>a+(p.items||[]).filter(itemDone).length,0);
     const ev=S.tasks.filter(t=>t.owner===o).flatMap(t=>(t.shifts||[]).filter(e=>e.at&&ymd(new Date(e.at)).slice(0,7)===m));
-    return{o,plan,extra,done,know:see(o),sh:{n:ev.length,d:ev.reduce((a,e)=>a+(e.days||0),0),o7:ev.filter(e=>e.over).length,ok:ev.filter(e=>e.s==="ok").length,no:ev.filter(e=>e.s==="no").length}}});
-  const S_=f=>rows.reduce((a,r)=>a+f(r),0),pl=S_(r=>r.plan),ex=S_(r=>r.extra),kn=rows.filter(r=>r.know);
-  const knPl=kn.reduce((a,r)=>a+r.plan,0),knDn=kn.reduce((a,r)=>a+r.done,0);
-  const pc=(a,b)=>b?Math.round(a*100/b)+"%":"–";
-  return`<div class="grid kpis" style="margin-bottom:12px"><div class="card kpi"><div class="v">${pl}</div><div class="l">Việc theo kế hoạch ngày</div></div><div class="card kpi"><div class="v" style="color:var(--warn)">${ex}</div><div class="l">Việc phát sinh ngoài kế hoạch (${pc(ex,pl+ex)})</div></div><div class="card kpi"><div class="v" style="color:var(--ok)">${pc(knDn,knPl)}</div><div class="l">Hoàn thành đúng kế hoạch</div></div><div class="card kpi"><div class="v">${S_(r=>r.sh.n)}</div><div class="l">Lần lùi hạn trong tháng</div></div></div>
-  <div class="grid two" style="margin-bottom:12px"><div class="card"><h3>Kế hoạch ngày và việc phát sinh</h3><table class="t"><tr><th>Thành viên</th><th>Theo KH</th><th>Phát sinh</th><th>Tỷ lệ</th><th>Hoàn thành KH</th></tr>${rows.map(r=>`<tr><td>${esc(wn(r.o))}</td><td>${r.plan}</td><td><b>${r.extra}</b></td><td>${pc(r.extra,r.plan+r.extra)}</td><td>${r.know?pc(r.done,r.plan):"–"}</td></tr>`).join("")}</table></div>
+    return{o,plan,extra,done,know:see(o),sh:{n:ev.length,d:ev.reduce((a,e)=>a+(e.days||0),0),o7:ev.filter(e=>e.over).length,ok:ev.filter(e=>e.s==="ok").length,no:ev.filter(e=>e.s==="no").length}}})}
+function planStatsCard(){
+  if(mode!=="db"||!HASAPI)return"";const m=U.month,rows=planRows(m);
+  const S_=f=>rows.reduce((a,r)=>a+f(r),0),pl=S_(r=>r.plan),ex=S_(r=>r.extra);
+  const kn=rows.filter(r=>r.know),knPl=kn.reduce((a,r)=>a+r.plan,0),knDn=kn.reduce((a,r)=>a+r.done,0);
+  return`<div class="grid kpis" style="margin-bottom:12px"><div class="card kpi"><div class="v">${pl}</div><div class="l">Việc theo kế hoạch ngày</div></div><div class="card kpi"><div class="v" style="color:var(--warn)">${ex}</div><div class="l">Việc phát sinh ngoài kế hoạch</div></div><div class="card kpi"><div class="v" style="color:var(--ok)">${knDn}/${knPl}</div><div class="l">Hoàn thành đúng kế hoạch</div></div><div class="card kpi"><div class="v">${S_(r=>r.sh.n)}</div><div class="l">Lần lùi hạn trong tháng</div></div></div>
+  <div class="grid two" style="margin-bottom:12px"><div class="card"><h3>Kế hoạch ngày và việc phát sinh</h3><table class="t"><tr><th>Thành viên</th><th>Theo KH</th><th>Phát sinh</th><th>Hoàn thành KH</th></tr>${rows.map(r=>`<tr><td>${esc(wn(r.o))}</td><td>${r.plan}</td><td><b>${r.extra}</b></td><td>${r.know?r.done+"/"+r.plan:"–"}</td></tr>`).join("")}</table></div>
   <div class="card"><h3>Số lần lùi hạn</h3><table class="t"><tr><th>Thành viên</th><th>Số lần</th><th>Tổng ngày</th><th>&gt; 7 ngày</th><th>Duyệt</th><th>Từ chối</th></tr>${rows.map(r=>`<tr><td>${esc(wn(r.o))}</td><td><b>${r.sh.n}</b></td><td>${r.sh.d}</td><td>${r.sh.o7}</td><td>${r.sh.ok}</td><td>${r.sh.no}</td></tr>`).join("")}</table></div></div>`}
+/* ----- phần kế hoạch ngày, phát sinh, lùi hạn trong báo cáo tháng ----- */
+function planReportLines(m){if(mode!=="db"||!HASAPI)return[];const rows=planRows(m);if(!rows.length)return[];
+  const L=["","X. KẾ HOẠCH NGÀY, VIỆC PHÁT SINH VÀ LÙI HẠN"];
+  rows.forEach(r=>L.push("- "+wn(r.o)+": theo kế hoạch "+r.plan+(r.know?" (hoàn thành "+r.done+")":"")+", phát sinh "+r.extra+", lùi hạn "+r.sh.n+" lần ("+r.sh.d+" ngày"+(r.sh.o7?", "+r.sh.o7+" lần quá 7 ngày – duyệt "+r.sh.ok+", từ chối "+r.sh.no:"")+")"));
+  return L}
+function planReportHtml(m){if(mode!=="db"||!HASAPI)return"";const rows=planRows(m);if(!rows.length)return"";
+  return`<h3>X. Kế hoạch ngày, việc phát sinh và lùi hạn</h3><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%"><tr><th>Thành viên</th><th>Theo kế hoạch</th><th>Hoàn thành KH</th><th>Phát sinh</th><th>Lùi hạn (lần)</th><th>Tổng ngày lùi</th><th>Quá 7 ngày</th><th>Duyệt / Từ chối</th></tr>${rows.map(r=>`<tr><td>${esc(wn(r.o))}</td><td>${r.plan}</td><td>${r.know?r.done:"–"}</td><td>${r.extra}</td><td>${r.sh.n}</td><td>${r.sh.d}</td><td>${r.sh.o7}</td><td>${r.sh.ok} / ${r.sh.no}</td></tr>`).join("")}</table>`}
 /* ----- hoàn tác (một chức năng chung) ----- */
 const UNDO={fn:null,h:null};
 function utoast(msg,fn){UNDO.fn=fn;const t=$("#utoast");t.innerHTML=esc(msg)+' <button class="btn sm" data-act="undo" style="margin-left:10px;color:#222">↩ Hoàn tác</button>';t.classList.add("on");clearTimeout(UNDO.h);UNDO.h=setTimeout(undoDone,5000)}
@@ -1015,8 +1034,8 @@ function undoDone(){UNDO.fn=null;$("#utoast").classList.remove("on")}
 let REMCLOSED=false;
 function remindBlock(){const n=allReminders().length;return`<details class="card" style="margin-bottom:12px" ${REMCLOSED?"":"open"} ontoggle="REMCLOSED=!this.open"><summary style="cursor:pointer;font-weight:600;font-size:17px">⏰ Nhắc việc (${n}) <span class="mut" style="font-weight:400;font-size:14px">· quá hạn, đến hạn và sắp đến hạn trong 3 ngày</span></summary><div style="margin-top:10px">${remindCards()}</div></details>`}
 function prioCard(){const imp=monthTasks(U.month).filter(t=>t.important&&t.status!=="done");return imp.length?`<div class="card" style="margin-bottom:12px"><h3>★ Công việc ưu tiên chưa hoàn thành – ${mLabel(U.month)}</h3>${imp.sort(sortTasks).map(t=>taskCard(t)).join("")}</div>`:""}
-function kpiRow(){const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;const pct=ts.length?Math.round(done/ts.length*100):0;const over=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
-  return`<div class="grid kpis" style="margin:12px 0"><div class="card kpi"><div class="v">${ts.length}</div><div class="l">Công việc trong tháng</div></div><div class="card kpi"><div class="v" style="color:var(--ok)">${done}</div><div class="l">Đã hoàn thành (${pct}%)</div></div><div class="card kpi"><div class="v">${ts.filter(t=>t.status==="doing").length}</div><div class="l">Đang thực hiện</div></div><div class="card kpi"><div class="v" style="color:${over?"var(--bad)":"inherit"}">${over}</div><div class="l">Quá hạn</div></div></div>`}
+function kpiRow(){const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;const over=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
+  return`<div class="grid kpis" style="margin:12px 0"><div class="card kpi"><div class="v">${ts.length}</div><div class="l">Công việc trong tháng</div></div><div class="card kpi"><div class="v" style="color:var(--ok)">${done}</div><div class="l">Đã hoàn thành</div></div><div class="card kpi"><div class="v">${ts.filter(t=>t.status==="doing").length}</div><div class="l">Đang thực hiện</div></div><div class="card kpi"><div class="v" style="color:${over?"var(--bad)":"inherit"}">${over}</div><div class="l">Quá hạn</div></div></div>`}
 /* ----- các trang ----- */
 function vBoard(){return`<div class="mut" style="margin-bottom:10px">Thông báo và biên bản họp của Ban Pháp chế. Trưởng ban, phó phòng và thư ký đăng bài; biên bản họp có thể giao việc ngay ở tab “Phân công việc”.</div>`+annCard()}
 function vToday(){
@@ -1028,6 +1047,8 @@ function vToday(){
   if(ADMIN)h+=`<div class="alert info">Bạn là thư ký: khai báo công việc như thành viên; thêm quyền đăng thông báo, biên bản họp và giao việc thay trưởng ban hoặc phó phòng ở tab <b>Bảng tin</b>.</div>`;
   if(HEAD&&U.who==="all")h+=teamPlanCard();
   else h+=planCard(sc(),sc()!==ME);
+  if(ROLE!=="head")h+=leaveCard();
+  if(ROLE==="head"||ADMIN)h+=holCard();
   return h+kpiRow()}
 /* ----- thao tác của giao diện ----- */
 async function actPlan(a,id,el){
@@ -1036,14 +1057,73 @@ async function actPlan(a,id,el){
     case"pdel":{const cur=tomorrowItems(ME).find(x=>x.key===id);
       if(cur&&cur.why&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Việc này đến hạn ngày mai – bấm lần nữa để bỏ";return}
       return mutPlan(ME,tom(),p=>{const mi=p.items.findIndex(x=>"m:"+x.id===id);if(mi>=0)p.items.splice(mi,1);else if(!p.removed.includes(id))p.removed.push(id)})}
-    case"padd":{const t=find(id);if(t)return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:t.title,ref:t.id,done:false}));return}
-    case"pfree":{const v=$("#pf").value.trim();if(!v){toast("Gõ tên việc cần thêm");return}return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:v,done:false}))}
-    case"paddt":{const v=$("#tf").value.trim();if(!v){toast("Gõ tên việc cần thêm vào hôm nay");return}return mutPlan(ME,today(),p=>p.items.push({id:uid("p"),t:v,done:false}))}
-    case"xadd":{const v=$("#xt").value.trim();if(!v){toast("Hãy nhập tên việc phát sinh");return}await mutPlan(ME,today(),p=>p.extras.push({id:uid("x"),t:v,at:Date.now()}));toast("Đã ghi nhận 1 việc phát sinh");return}
-    case"psend":{const its=tomorrowItems(ME);await mutPlan(ME,tom(),p=>{p.items=its.map(x=>({id:x.id||uid("p"),t:x.t,ref:x.ref||null,step:!!x.step,done:false}));p.removed=[];p.declared=true;p.declaredAt=Date.now()});toast("Đã gửi kế hoạch ngày mai");return}
+    case"padd":{const t=find(id);if(t)return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:t.title,ref:t.id,cat:t.category||"",done:false}));return}
+    case"pfree":{const v=$("#pf").value.trim(),c=$("#pc").value;if(!v){toast("Gõ tên việc cần thêm");return}if(!c){toast("Chọn nhóm việc");return}return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:v,cat:c,done:false}))}
+    case"paddt":{const v=$("#tf").value.trim(),c=$("#tc").value;if(!v){toast("Gõ tên việc cần thêm vào hôm nay");return}if(!c){toast("Chọn nhóm việc");return}return mutPlan(ME,today(),p=>p.items.push({id:uid("p"),t:v,cat:c,done:false}))}
+    case"xedit":U.xe=id;render();return
+    case"xcancel":U.xe=null;render();return
+    case"xsave":{const v=$("#xe_t").value.trim(),c=$("#xe_c").value;if(!v||!c){toast("Nhập tên việc và chọn nhóm việc");return}U.xe=null;return mutPlan(ME,today(),p=>{const x=p.extras.find(k=>k.id===id);if(x){x.t=v;x.cat=c}})}
+    case"xdone":return mutPlan(ME,today(),p=>{const x=p.extras.find(k=>k.id===id);if(x)x.done=!x.done})
+    case"xdel":{const x=exOf(ME,today()).find(k=>k.id===id);if(!x)return;const keep=clean(x);await mutPlan(ME,today(),p=>{p.extras=p.extras.filter(k=>k.id!==id)});utoast("Đã xoá việc phát sinh “"+keep.t+"”",()=>mutPlan(ME,today(),p=>p.extras.push(keep)));return}
+    case"xadd":{const v=$("#xt").value.trim(),c=$("#xc").value;if(!v){toast("Hãy nhập tên việc phát sinh");return}if(!c){toast("Chọn nhóm việc của việc phát sinh");return}await mutPlan(ME,today(),p=>p.extras.push({id:uid("x"),t:v,cat:c,done:false,at:Date.now()}));toast("Đã ghi nhận 1 việc phát sinh");return}
+    case"psend":{const its=tomorrowItems(ME);await mutPlan(ME,tom(),p=>{p.items=its.map(x=>({id:x.id||uid("p"),t:x.t,ref:x.ref||null,step:!!x.step,cat:x.cat||"",done:false}));p.removed=[];p.declared=true;p.declaredAt=Date.now()});toast("Đã gửi kế hoạch ngày mai");return}
     case"satoff":{const sat=addD(today(),1);const off=el.dataset.v==="off";await mutPlan(ME,sat,p=>{p.off=off});toast(off?"Đã đánh dấu nghỉ thứ Bảy: kế hoạch khai cho thứ Hai":"Thứ Bảy đi làm: kế hoạch khai cho thứ Bảy");return}
+    case"shiftcancel":{try{await PHAPCHE_POST("/api/shift/cancel",{taskId:id});toast("Đã rút đề nghị lùi hạn")}catch(e){toast(apiErr(e))}return}
+    case"shiftundo":{try{await PHAPCHE_POST("/api/shift/undo",{taskId:id});toast("Đã hoàn tác lần lùi hạn, hạn trở lại như cũ")}catch(e){toast(apiErr(e))}return}
+    case"leaveadd":return leaveAdd()
+    case"leavedel":return leaveDel(el.dataset.id)
+    case"holadd":return holAdd()
+    case"holdel":return holDel(id)
+    case"wkprev":U.wk=(U.wk||0)-1;render();return
+    case"wknext":U.wk=(U.wk||0)+1;render();return
+    case"wknow":U.wk=0;render();return
     case"asx":{const t=find(id);if(t){const c=clean(t);c.asX=!c.asX;await save("tasks",c);toast(c.asX?"Đã tính là việc phát sinh":"Đã tính là việc kế hoạch")}return}
   }}
+
+/* ----- ngày nghỉ của tôi, ngày nghỉ lễ chung ----- */
+const dateRange=(a,b)=>{const o=[];for(let d=a,i=0;d<=b&&i<80;d=addD(d,1),i++)o.push(d);return o};
+function leaveRanges(o){const ds=Object.keys(S.plans[o]||{}).filter(d=>d>=today()&&offDay(o,d)).sort(),out=[];
+  ds.forEach(d=>{const l=out[out.length-1];const gap=l?dayDiff(d,l[1]):9;const sun=l&&gap===2&&new Date(addD(l[1],1)+"T12:00:00").getDay()===0;if(l&&(gap===1||sun))l[1]=d;else out.push([d,d])});return out}
+function leaveCard(){
+  const rg=leaveRanges(ME);
+  return`<div class="card" style="margin-bottom:12px"><h3>🏖 Ngày nghỉ của tôi</h3><div class="mut" style="font-size:14px;margin-bottom:8px">Báo nghỉ phép hoặc nghỉ thứ Bảy: những ngày này bot không nhắc, kế hoạch tự chuyển sang ngày làm việc kế tiếp. Chủ nhật và ngày nghỉ lễ chung tự động được bỏ qua.</div>
+  <div class="row"><label class="mut">Từ <input type="date" id="lv1" value="${tom()}"></label><label class="mut">đến <input type="date" id="lv2" value="${tom()}"></label><button class="btn pri" data-act="leaveadd">Báo nghỉ</button></div>
+  ${rg.length?rg.map(x=>`<div class="note"><div class="tx">${x[0]===x[1]?fdate(x[0]):fdate(x[0])+" → "+fdate(x[1])}</div><button class="btn sm" data-act="leavedel" data-id="${x[0]}|${x[1]}">Huỷ nghỉ</button></div>`).join(""):'<div class="mut" style="margin-top:6px">Chưa báo ngày nghỉ nào.</div>'}</div>`}
+async function setOff(o,d,off){const p=clean(planOf(o,d));p.date=d;p.items=p.items||[];p.removed=p.removed||[];p.extras=p.extras||[];if(off)p.off=true;else delete p.off;(S.plans[o]=S.plans[o]||{})[d]=p;await DB.doc("members/"+o+"/plans/"+d).set(clean(p))}
+async function leaveAdd(){const a=$("#lv1").value,b=$("#lv2").value||a;
+  if(!a||b<a){toast("Chọn khoảng ngày hợp lệ");return}if(a<today()){toast("Chỉ báo nghỉ từ hôm nay trở đi");return}if(dayDiff(b,a)>60){toast("Tối đa 60 ngày một lần");return}
+  const ds=dateRange(a,b).filter(d=>new Date(d+"T12:00:00").getDay()!==0);
+  try{for(const d of ds)await setOff(ME,d,true);render();toast("Đã báo nghỉ "+ds.length+" ngày")}catch(e){toast("Không lưu được ngày nghỉ")}}
+async function leaveDel(v){const [a,b]=v.split("|");try{for(const d of dateRange(a,b))if(offDay(ME,d))await setOff(ME,d,false);render();toast("Đã huỷ ngày nghỉ")}catch(e){toast("Không lưu được")}}
+function holCard(){const l=S.holidays.filter(x=>x&&x.d>=addD(today(),-30)).sort((a,b)=>a.d<b.d?-1:1);
+  return`<div class="card" style="margin-bottom:12px"><h3>🎌 Ngày nghỉ lễ chung của Ban</h3><div class="mut" style="font-size:14px;margin-bottom:8px">Ngày nghỉ lễ áp dụng cho cả ban: bot không nhắc, kế hoạch bỏ qua các ngày này. Chỉ trưởng ban và thư ký khai báo.</div>
+  <div class="row"><label class="mut">Từ <input type="date" id="hl1"></label><label class="mut">đến <input type="date" id="hl2"></label><input id="hln" placeholder="Tên ngày lễ (vd: Tết Dương lịch)" ${INP}><button class="btn pri" data-act="holadd">Thêm</button></div>
+  ${l.length?l.map(x=>`<div class="note"><div class="tx">${fdate(x.d)} · ${esc(x.name||"Nghỉ lễ")}</div><button class="btn sm danger" data-act="holdel" data-id="${x.d}">✕</button></div>`).join(""):'<div class="mut" style="margin-top:6px">Chưa có ngày nghỉ lễ nào sắp tới.</div>'}</div>`}
+async function saveHol(list){S.holidays=list;render();try{await DB.doc("calendar/holidays").set({days:list})}catch(e){toast("Không lưu được ngày nghỉ lễ")}}
+async function holAdd(){const a=$("#hl1").value,b=$("#hl2").value||a,n=$("#hln").value.trim();
+  if(!a||b<a){toast("Chọn khoảng ngày hợp lệ");return}if(!n){toast("Nhập tên ngày lễ");return}if(dayDiff(b,a)>30){toast("Tối đa 30 ngày một lần");return}
+  const have=new Map(S.holidays.map(x=>[x.d,x]));dateRange(a,b).forEach(d=>have.set(d,{d,name:n}));await saveHol([...have.values()].sort((x,y)=>x.d<y.d?-1:1));toast("Đã thêm ngày nghỉ lễ")}
+async function holDel(d){await saveHol(S.holidays.filter(x=>x.d!==d))}
+
+/* ----- kế hoạch tuần: thứ Hai đến thứ Bảy ----- */
+function weekStart(){const k=(new Date(today()+"T12:00:00").getDay()+6)%7;return addD(today(),-k+7*(U.wk||0))}
+function vWeek(){
+  if(mode!=="db"||!HASAPI)return'<div class="alert info">Kế hoạch tuần cần đăng nhập trên trang web chính của Ban.</div>';
+  const ws=weekStart(),days=[0,1,2,3,4,5].map(i=>addD(ws,i)),T0=today();
+  const ppl=(ROLE==="member"?[ME]:owners()).filter(o=>!(ROLE==="head"&&o===ME));
+  const cut=s=>s.length>40?s.slice(0,40)+"…":s;
+  const cell=(o,d)=>{const hn=holOf(d);if(hn)return`<span class="mut">🎌 ${esc(hn)}</span>`;if(offDay(o,d))return'<span class="mut">🏖 Nghỉ</span>';
+    const doc=(S.plans[o]||{})[d],L=[];
+    if(d===T0){todayItems(o).forEach(x=>L.push(`${x.done?"✓ ":""}${esc(cut(x.t))}${x.late?' <span class="due-bad">(quá hạn)</span>':""}`))}
+    else if(doc&&(doc.declared||doc.locked||(doc.items||[]).length))(doc.items||[]).forEach(x=>L.push(`${itemDone(x)?"✓ ":""}${esc(cut(x.t))}`));
+    else if(d>T0)dueItems(o,d).forEach(x=>L.push(`<i class="mut">${esc(cut(x.t))} (dự kiến)</i>`));
+    ((doc&&doc.extras)||[]).forEach(x=>L.push(`⚡ ${x.done?"✓ ":""}${esc(cut(x.t))}`));
+    return L.length?L.map(s=>`<div style="margin-bottom:3px">${s}</div>`).join(""):'<span class="mut">–</span>'};
+  return`<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">🗓 Kế hoạch tuần ${fdate(days[0])} – ${fdate(days[5])}</h3><div class="row"><button class="btn sm" data-act="wkprev">‹ Tuần trước</button><button class="btn sm" data-act="wknow">Tuần này</button><button class="btn sm" data-act="wknext">Tuần sau ›</button></div></div>
+  ${ROLE==="deputy"?`<div class="mut" style="font-size:14px;margin:6px 0">Bạn chỉ thấy phần kế hoạch thuộc mảng “${esc(DEPT)}” của từng thành viên.</div>`:""}
+  <div style="overflow-x:auto;margin-top:8px"><table class="t" style="min-width:820px"><tr><th>Thành viên</th>${days.map(d=>`<th style="${d===T0?"background:var(--card);color:var(--pri)":""}">${["T2","T3","T4","T5","T6","T7"][dayDiff(d,ws)]}<br><span class="mut" style="font-weight:400">${fdate(d)}</span></th>`).join("")}</tr>
+  ${ppl.map(o=>`<tr><td><b>${esc(wn(o))}</b></td>${days.map(d=>`<td style="vertical-align:top;font-size:14px">${cell(o,d)}</td>`).join("")}</tr>`).join("")}</table></div>
+  <div class="mut" style="font-size:14px;margin-top:6px">Ngày đã chốt hoặc đã khai báo hiện đúng kế hoạch; ngày sau đó hiện việc dự kiến theo hạn. ⚡ là việc phát sinh, ✓ là đã xong.</div></div>`}
 
 render();
 (async function boot(){
@@ -1069,6 +1149,7 @@ render();
           mk("members/"+o+"/reports",a=>{const r={};a.forEach(x=>{r[x.id]=x.d});S.reports[o]=r});
         };
         subOwner(ME);
+        DB.collection("calendar").onSnapshot(sn=>{const d=sn.docs.find(x=>x.id==="holidays");S.holidays=(d&&d.data().days)||[];if(ready)render()},()=>{});
         DB.collection("announcements").onSnapshot(sn=>{S.announcements=sn.docs.map(d=>d.data());if(ready)render()},()=>{});
         try{const me=await DB.doc("members/"+ME).get();if(!me.exists)await DB.doc("members/"+ME).set({uid:ME,joinedAt:Date.now()})}catch(e){}
         if(HEAD)DB.collection("members").onSnapshot(sn=>{S.members=sn.docs.map(d=>d.id);S.members.forEach(subOwner);resolveNames()},()=>{});

@@ -11,7 +11,9 @@
       return r;
     });
   }
-  window.PHAPCHE_POST = function (url, body) { return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+  /* giờ máy chủ (giờ Việt Nam): giao diện tính hạn 17:30 và ngày hôm nay theo đồng hồ máy chủ, không theo đồng hồ máy người dùng */
+(function () { var t0 = Date.now(); fetch('/api/time', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) { window.PHAPCHE_SKEW = j.now - (t0 + Date.now()) / 2; if (window.render) try { window.render(); } catch (e) {} }).catch(function () {}); })();
+window.PHAPCHE_POST = function (url, body) { return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
   var mePromise = null, ME = null;
   function loadMe() { return mePromise || (mePromise = api('/api/me').then(function (r) { return r.json(); }).then(function (m) { ME = m; return m; })); }
   var parentOf = function (p) { return p.split('/').slice(0, -1).join('/'); };
