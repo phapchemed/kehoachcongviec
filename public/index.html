@@ -370,7 +370,7 @@ async function bbGive(a){
     const code=ADMIN?(g.role==="head"?"head":fcode(g.field)):myRoleCode();
     const mem=asgMembers().find(m=>m.id===r.owner);
     const t={id:uid("t"),owner:r.owner,title:r.t.trim(),month:r.due.slice(0,7),category:r.cat,assignee:mem?mem.name:wn(r.owner),priority:r.pri||"med",important:false,status:"todo",progress:0,due:r.due,remindDays:3,note:"Giao theo biên bản họp ngày "+(a.meetDate?fdate(a.meetDate):fdate(new Date(a.createdAt).toISOString().slice(0,10)))+": "+(a.title||""),checklist:[],attachments:a.file?[clean(a.file)]:[],createdAt:Date.now(),updatedAt:Date.now(),
-      assignedBy:ADMIN?r.by:ME,assignedAt:Date.now(),assignedRole:code,seen:false,fromMinutes:a.id,fromMinutesTitle:a.title||"",fromMinutesDate:a.meetDate||""};
+      assignedBy:ADMIN?r.by:ME,assignedAt:Date.now(),assignedRole:code,seen:true,acceptedAt:Date.now(),fromMinutes:a.id,fromMinutesTitle:a.title||"",fromMinutesDate:a.meetDate||""};
     if(ADMIN)t.createdBy=ME;
     try{await DB.doc("members/"+r.owner+"/tasks/"+t.id).set(clean(t));r.st="given";r.taskId=t.id;r.byCode=code;r.byName=ADMIN?g.name:USER_NAME();r.ownerName=t.assignee;r.by=t.assignedBy;ok++}catch(e){fail++}
   }
@@ -594,10 +594,10 @@ function vSum(){
 }
 
 /* ============ Thông báo, cả ban ============ */
-function newAssigned(){return mode==="db"&&!HEAD?S.tasks.filter(t=>t.owner===ME&&t.assignedBy&&!t.seen&&t.status!=="done"):[]}
+function newAssigned(){return false&&!HEAD?S.tasks.filter(t=>t.owner===ME&&t.assignedBy&&!t.seen&&t.status!=="done"):[]}
 function newBanner(){const a=newAssigned();return a.length?`<div class="alert warn">📌 Bạn có <b>${a.length}</b> việc mới được giao: ${a.slice(0,5).map(t=>`<a href="#" data-act="edit" data-id="${t.id}" style="color:var(--pri)">${esc(t.title)}</a>`).join(" · ")}${a.length>5?" …":""}<div class="mut" style="font-size:14px">Bấm “✓ Đã nhận việc” trên từng việc để xác nhận với người giao.</div></div>`:""}
 function notifyBtn(t){
-  return (mode==="db"&&!HEAD&&t.owner===ME&&t.assignedBy&&!t.seen)?`<button class="btn sm pri" data-act="accept" data-id="${t.id}">✓ Đã nhận việc</button>`:"";
+  return false?`<button class="btn sm pri" data-act="accept" data-id="${t.id}">✓ Đã nhận việc</button>`:"";
 }
 function vTeam(){
   const m=U.month;
@@ -736,7 +736,7 @@ async function saveTask(){
   {const r=needsExplain(D);if(r&&!hasEx(D)&&(!HEAD||D.owner===ME)){
     if(!$("#f_ex"))$("#f_note").closest("label").insertAdjacentHTML("afterend",exField(D,r));
     toast("Việc "+r.toLowerCase()+": vui lòng nhập giải trình lý do trước khi lưu");$("#f_ex").focus();return}}
-  if(HEAD&&D.owner!==ME&&(!old||old.owner!==D.owner)){const prev=old?old.owner:null;D.assignedBy=ME;D.assignedRole=myRoleCode();D.assignedAt=Date.now();D.seen=false;if(!D.assignee||(prev&&D.assignee===wn(prev)))D.assignee=wn(D.owner)}
+  if(HEAD&&D.owner!==ME&&(!old||old.owner!==D.owner)){const prev=old?old.owner:null;D.assignedBy=ME;D.assignedRole=myRoleCode();D.assignedAt=Date.now();D.seen=true;D.acceptedAt=Date.now();if(!D.assignee||(prev&&D.assignee===wn(prev)))D.assignee=wn(D.owner)}
   const o=D;delete o._new;D=null;$("#ov").classList.remove("on");
   U.month=o.month;if(old&&old.owner!==o.owner)await del("tasks",o.id);await save("tasks",o);toast(o.assignedBy&&(!old||old.owner!==o.owner)?"Đã giao việc cho "+wn(o.owner):"Đã lưu công việc");
 }
@@ -1053,9 +1053,11 @@ async function actPlan(a,id,el){
     case"pdone":return mutPlan(ME,today(),p=>{const it=p.items.find(x=>x.id===id);if(it)it.done=!it.done});
     case"pdel":{const cur=tomorrowItems(ME).find(x=>x.key===id);
       if(cur&&cur.why&&!el.dataset.sure){el.dataset.sure=1;el.textContent="Việc này đến hạn ngày mai – bấm lần nữa để bỏ";return}
-      return mutPlan(ME,tom(),p=>{const mi=p.items.findIndex(x=>"m:"+x.id===id);if(mi>=0)p.items.splice(mi,1);else if(!p.removed.includes(id))p.removed.push(id)})}
+      return mutPlan(ME,tom(),p=>{const mi=p.items.findIndex(x=>"m:"+x.id===id);if(mi>=0){const rt=taskOf(p.items[mi].ref);if(rt&&rt.planFree)del("tasks",rt.id);p.items.splice(mi,1)}else if(!p.removed.includes(id))p.removed.push(id)})}
     case"padd":{const t=find(id);if(t)return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:t.title,ref:t.id,cat:t.category||"",done:false}));return}
-    case"pfree":{const v=$("#pf").value.trim(),c=$("#pc").value;if(!v){toast("Gõ tên việc cần thêm");return}if(!c){toast("Chọn nhóm việc");return}return mutPlan(ME,tom(),p=>p.items.push({id:uid("p"),t:v,cat:c,done:false}))}
+    case"pfree":{const v=$("#pf").value.trim(),c=$("#pc").value;if(!v){toast("Gõ tên việc cần thêm");return}if(!c){toast("Chọn nhóm việc");return}
+      const D1=tom(),t={id:uid("t"),owner:ME,title:v,month:D1.slice(0,7),category:c,assignee:wn(ME),priority:"med",important:false,status:"doing",progress:0,due:D1,remindDays:3,note:"Việc gõ thêm khi lập kế hoạch ngày "+fdate(D1),checklist:[],attachments:[],createdAt:Date.now(),planFree:true};
+      await save("tasks",t);return mutPlan(ME,D1,p=>p.items.push({id:uid("p"),t:v,ref:t.id,cat:c,done:false}))}
     case"xedit":U.xe=id;render();return
     case"xcancel":U.xe=null;render();return
     case"xsave":{const v=$("#xe_t").value.trim(),c=$("#xe_c").value;if(!v||!c){toast("Nhập tên việc và chọn nhóm việc");return}U.xe=null;

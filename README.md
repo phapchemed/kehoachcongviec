@@ -115,3 +115,5 @@ Giao diện có 4 tab: **Hôm nay**, **Công việc**, **Bảng tin**, **Tổng 
 - **Kế hoạch tuần** (tab Công việc → “Kế hoạch tuần”): thành viên xem của mình; trưởng ban xem cả ban; phó phòng xem theo mảng. Báo cáo tháng (văn bản, Word, CSV) có thêm phần kế hoạch ngày, việc phát sinh, lùi hạn; các chỉ số phần trăm đã bỏ, chỉ còn số đếm.
 - Việc do người khác giao: ô “Người phụ trách” bị khoá với người nhận việc (chỉ khoá ở giao diện).
 - **Việc phát sinh tạo luôn công việc** ở tab Công việc (nhóm việc đã chọn, hạn là hôm nay, cờ `phatSinh`) và gắn với mục `extras` bằng `ref`. Bấm Xong, Sửa, ✕ ở tab Hôm nay cập nhật công việc tương ứng (xoá có hoàn tác); hoàn thành hay đổi tên ở tab Công việc thì tab Hôm nay thấy ngay. Việc phát sinh chưa xong cuối ngày thành việc quá hạn bình thường.
+- **Giao việc tự nhận:** việc được giao (trực tiếp hoặc từ biên bản họp) mặc định đã nhận (`seen:true`), không còn nút “Đã nhận việc” và biểu ngữ việc mới; người nhận vẫn được báo qua Telegram.
+- **Việc gõ thêm khi lập kế hoạch ngày mai** (ô “…hoặc gõ việc khác”) tạo công việc thật ở tab Công việc (hạn là ngày kế hoạch, cờ `planFree`); bỏ khỏi kế hoạch thì xoá luôn công việc đó.
