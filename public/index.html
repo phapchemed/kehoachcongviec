@@ -345,7 +345,7 @@ function bbPanel(a){
       h+=`<tr><td><input data-bb="t" data-id="${a.id}" data-i="${i}" value="${esc(r.t||"")}" placeholder="Việc cần làm"></td>
       <td><select data-bb="cat" data-id="${a.id}" data-i="${i}" ${catFix?"disabled":""}><option value="">— chọn —</option>${CATS.map(c=>`<option ${(catFix?DEPT:r.cat)===c?"selected":""}>${esc(c)}</option>`).join("")}</select></td>
       <td><select data-bb="owner" data-id="${a.id}" data-i="${i}"><option value="">— chọn —</option>${asgMembers().map(m=>`<option value="${esc(m.id)}" ${r.owner===m.id?"selected":""}>${esc(m.name)}</option>`).join("")}</select></td>
-      <td><input type="date" data-bb="due" data-id="${a.id}" data-i="${i}" value="${esc(r.due||"")}"></td>
+      <td><input type="date" data-bb="due" data-id="${a.id}" data-i="${i}" value="${esc(r.due||"")}" ${r.asx==="x"?"disabled":""}></td>
       <td><select data-bb="asx" data-id="${a.id}" data-i="${i}"><option value="">Kế hoạch</option><option value="x" ${r.asx==="x"?"selected":""}>Phát sinh</option></select></td>
       <td data-gi="${a.id}|${i}">${ADMIN?`<select data-bb="by" data-id="${a.id}" data-i="${i}"><option value="">— chọn —</option>${asgGivers().map(g=>`<option value="${esc(g.id)}" ${g.id===r.by?"selected":""}>${esc(g.role==="head"?"Trưởng ban":"PP "+g.field)} · ${esc(g.name)}</option>`).join("")}</select>`:giverSel(r)}</td>
       <td>${stOf(r)}</td><td><button class="btn sm danger" data-act="bbdel" data-id="${a.id}" data-i="${i}" type="button">✕</button></td></tr>`;
@@ -651,18 +651,18 @@ function openTask(id,presetOwner){
   <div class="f">
    <label class="w">Tên công việc *<input id="f_title" value="${esc(D.title)}" placeholder="VD: Thẩm định hợp đồng thuê văn phòng…"></label>
    ${HEAD&&mode==="db"?`<label class="w">📌 Giao cho thành viên${ROLE==="deputy"?`<small class="mut" style="font-weight:400"> · việc giao đi sẽ thuộc nhóm “${esc(DEPT)}”</small>`:""}<select id="f_owner">${[...new Set([...owners(),D.owner])].map(o=>`<option value="${esc(o)}" ${D.owner===o?"selected":""}>${esc(wn(o))}${o===ME?" (tôi)":""}</option>`).join("")}</select></label>`:""}
-   ${HEAD&&mode==="db"?`<label class="w">Việc giao tính là<select id="f_asx"><option value="">Việc kế hoạch</option><option value="1" ${D.asX?"selected":""}>Việc phát sinh</option></select></label>`:""}
+   ${HEAD&&mode==="db"?`<label class="w" id="asx_w">Loại việc giao<select id="f_asx"><option value="">Việc kế hoạch (có hạn, có thể nhiều ngày)</option><option value="1" ${D.asX?"selected":""}>Việc phát sinh (làm xong trong ngày)</option></select><small class="mut" id="asx_hint" style="display:none">Hạn hoàn thành: hôm nay.</small></label>`:""}
    <label>Nhóm việc *<select id="f_cat" required><option value="">— Chọn nhóm (bắt buộc) —</option>${[...CATS,...(D.category&&!CATS.includes(D.category)?[D.category]:[])].map(c=>`<option ${D.category===c?"selected":""}>${esc(c)}</option>`).join("")}</select></label>
    <label>Người phụ trách${D.assignedBy&&D.assignedBy!==ME?" <small>(do người giao đặt, không sửa)</small>":""}<input id="f_who" list="people" value="${esc(D.assignee)}" ${D.assignedBy&&D.assignedBy!==ME?"disabled":""}><datalist id="people">${people.map(p=>`<option value="${esc(p)}">`).join("")}</datalist></label>
    <label>Mức độ ưu tiên<select id="f_pri">${Object.entries(PRI).map(([k,v])=>`<option value="${k}" ${D.priority===k?"selected":""}>${v}</option>`).join("")}</select></label>
    <label>Trạng thái<select id="f_st">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===D.status).map(([k,v])=>`<option value="${k}" ${D.status===k?"selected":""}>${v}</option>`).join("")}</select></label>
-   <label>Hạn hoàn thành${HASAPI&&t&&t.owner===ME&&ROLE!=="head"&&t.due?' <small>(đổi bằng nút “Đổi hạn” trên thẻ việc)</small>':""}<input type="date" id="f_due" value="${esc(D.due)}" ${HASAPI&&t&&t.owner===ME&&ROLE!=="head"&&t.due?"disabled":""}></label>
-   <label>Nhắc trước hạn (ngày)<input type="number" min="0" max="60" id="f_rd" value="${D.remindDays==null?3:D.remindDays}"></label>
-   <label>Tháng kế hoạch<input type="month" id="f_month" value="${esc(D.month)}"></label>
+   <label class="kh">Hạn hoàn thành${HASAPI&&t&&t.owner===ME&&ROLE!=="head"&&t.due?' <small>(đổi bằng nút “Đổi hạn” trên thẻ việc)</small>':""}<input type="date" id="f_due" value="${esc(D.due)}" ${HASAPI&&t&&t.owner===ME&&ROLE!=="head"&&t.due?"disabled":""}></label>
+   <label class="kh">Nhắc trước hạn (ngày)<input type="number" min="0" max="60" id="f_rd" value="${D.remindDays==null?3:D.remindDays}"></label>
+   <label class="kh">Tháng kế hoạch<input type="month" id="f_month" value="${esc(D.month)}"></label>
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="f_imp" style="width:auto" ${D.important?"checked":""}> <b style="color:#e0a100">★ Đánh dấu công việc quan trọng cần ưu tiên</b></label>
    <label class="w">Ghi chú / nội dung xử lý<textarea id="f_note" rows="3">${esc(D.note)}</textarea></label>
    ${(()=>{const r=needsExplain(D);return r||hasEx(D)?exField(D,r):""})()}
-   <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
+   <div class="w kh" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
      <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><input type="date" id="chk_due" title="Thời hạn của bước (bắt buộc)" style="width:auto;flex:none"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
    <div class="w" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Tài liệu đính kèm</div><div id="atts"></div>
      <div class="row" style="margin-top:6px">${ASSETS?`<input type="file" id="f_file" multiple style="flex:1">`:`<span class="mut" style="flex:1;font-size:14px">Tải tệp lên chưa khả dụng ở chế độ này – dùng liên kết tài liệu bên dưới.</span>`}</div>
@@ -672,7 +672,7 @@ function openTask(id,presetOwner){
   ${t&&mode==="db"?`<div class="w" style="margin-top:14px"><div style="font-size:14px;color:var(--mut)">💬 Bình luận của trưởng ban / phó phòng</div><div id="cmlist"></div>${canCm(t)?`<div class="row" style="margin-top:6px"><textarea id="cm_new" rows="2" placeholder="Viết bình luận…" style="flex:1;min-width:180px"></textarea><button class="btn pri" data-act="cmadd" type="button">Gửi</button></div>`:""}</div>`:""}
   <div class="row" style="margin-top:16px;justify-content:space-between"><div>${t&&!isLocked(t)?`<button class="btn danger" data-act="taskdel" type="button">Xoá công việc</button>`:""}</div>
    <div class="row"><button class="btn" data-act="close" type="button">Huỷ</button><button class="btn pri" data-act="tasksave" type="button">Lưu</button></div></div>`;
-  drawChk();drawAtts();drawCm();
+  drawChk();drawAtts();drawCm();asxSync();
   if(t&&!canEditTask(t)){
     document.querySelectorAll("#modal input,#modal select,#modal textarea").forEach(e=>{if(e.id!=="cm_new")e.disabled=true});
     document.querySelectorAll('#modal [data-act="tasksave"],#modal [data-act="taskdel"],#modal [data-act="chkadd"],#modal [data-act="chkdel"],#modal [data-act="attdel"],#modal [data-act="linkadd"],#modal #chk_new,#modal #chk_due,#modal #f_file,#modal #l_name,#modal #l_url').forEach(e=>e.style.display="none");
@@ -684,6 +684,7 @@ function openTask(id,presetOwner){
   $("#chk_new").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();addChk()}};
   $("#ov").classList.add("on");setTimeout(()=>$("#f_title").focus(),30);
 }
+function asxSync(){const ax=$("#f_asx"),ow=$("#f_owner");if(!ax)return;const aw=$("#asx_w");if(aw)aw.style.display=(ow&&ow.value===ME)?"none":"";const on=ax.value==="1"&&(!ow||ow.value!==ME);document.querySelectorAll("#modal .kh").forEach(e=>e.style.display=on?"none":"");const h=$("#asx_hint");if(h)h.style.display=on?"":"none"}
 function stepLate(c){return !c.done&&!!c.due&&c.due<today()}
 const taskDueNow=()=>{const e=$("#f_due");return e?e.value:(D&&D.due)||""};
 const stepAfter=c=>{const td=taskDueNow();return !!c.due&&!!td&&c.due>td};
@@ -719,6 +720,7 @@ function readForm(){
   document.querySelectorAll("[data-ct]").forEach(el=>D.checklist[el.dataset.ct].t=el.value);
   document.querySelectorAll("[data-cd]").forEach(el=>D.checklist[el.dataset.cd].due=el.value||"");
   D.checklist=D.checklist.filter(c=>c.t.trim());
+  {const ax=$("#f_asx");if(HEAD&&ax&&ax.value==="1"&&D.owner!==ME){D.due=today();D.month=today().slice(0,7);D.remindDays=0;D.checklist=[]}}
 }
 function applyStatus(t,st){
   const was=t.status;t.status=st;if(st==="review")t.review=null;
@@ -862,13 +864,14 @@ document.addEventListener("change",e=>{
   const el=e.target;const a=el.dataset&&el.dataset.act;
   if(el.id==="an_k"){const b=$("#an_bb");if(b)b.style.display=el.value==="bb"?"block":"none";return}
   if(el.id==="an_f"&&AN&&ASSETS){const f=el.files[0];if(f){const m=$("#an_fm");m.textContent="Đang tải lên…";ASSETS.upload(f).then(r=>{AN.file={name:f.name,url:r.url,id:r.id,size:r.sizeBytes||f.size};m.textContent="📎 "+f.name}).catch(()=>{m.textContent="Không tải lên được tệp"})}return}
+  if(el.id==="f_asx"||el.id==="f_owner")asxSync();
   if(D&&(el.id==="f_due"||(el.dataset&&el.dataset.cd!==undefined))){syncChk();drawChk();return}
   if(a==="setst"){const t=find(el.dataset.id);if(t){const prev=clean(t),c=clean(t);applyStatus(c,el.value);save("tasks",c);if(el.value==="done")utoast("Đã chuyển “"+t.title+"” sang Hoàn thành",()=>save("tasks",prev))}}
   else if(a==="who"){U.who=el.value;render()}
   else if(a==="fs"){U.fs=el.value;render()}else if(a==="fa"){U.fa=el.value;render()}else if(a==="fc"){U.fc=el.value;render()}
   else if(a==="fi"){U.fi=el.checked;render()}else if(a==="fh"){U.hideDone=el.checked;render()}
 });
-function bbField(e){const el=e.target;if(!el.dataset||!el.dataset.bb)return false;const a=S.announcements.find(x=>x.id===el.dataset.id);if(!a)return true;const r=bbRows(a)[+el.dataset.i];if(r)r[el.dataset.bb]=el.value;return true}
+function bbField(e){const el=e.target;if(!el.dataset||!el.dataset.bb)return false;const a=S.announcements.find(x=>x.id===el.dataset.id);if(!a)return true;const r=bbRows(a)[+el.dataset.i];if(r){r[el.dataset.bb]=el.value;if(el.dataset.bb==="asx"){if(el.value==="x")r.due=today();else if(r.due===today())r.due="";render()}}return true}
 document.addEventListener("input",e=>{
   if(bbField(e))return;
   const el=e.target;

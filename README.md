@@ -118,3 +118,4 @@ Giao diện có 4 tab: **Hôm nay**, **Công việc**, **Bảng tin**, **Tổng 
 - **Giao việc tự nhận:** việc được giao (trực tiếp hoặc từ biên bản họp) mặc định đã nhận (`seen:true`), không còn nút “Đã nhận việc” và biểu ngữ việc mới; người nhận vẫn được báo qua Telegram.
 - **Việc gõ thêm khi lập kế hoạch ngày mai** (ô “…hoặc gõ việc khác”) tạo công việc thật ở tab Công việc (hạn là ngày kế hoạch, cờ `planFree`); bỏ khỏi kế hoạch thì xoá luôn công việc đó.
 - **Người giao chọn cách tính:** form giao việc có ô “Việc giao tính là” (Việc kế hoạch / Việc phát sinh) và mỗi dòng ở tab Phân công việc của biên bản họp có cột “Tính là”. Lưu vào công việc dưới dạng cờ `asX`; người nhận không còn nút “Tính”.
+- **Hai dạng form giao việc:** ở form công việc, chọn “Loại việc giao = Việc phát sinh” thì ẩn Hạn, Nhắc trước hạn, Tháng kế hoạch và Checklist; hạn tự đặt là hôm nay. Ở tab Phân công việc, chọn “Phát sinh” thì ô Hạn bị khoá và tự là hôm nay.
