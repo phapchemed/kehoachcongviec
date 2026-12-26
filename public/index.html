@@ -824,7 +824,7 @@ document.addEventListener("click",async e=>{
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
     case"stepdone":{const t=find(id);const i=+el.dataset.i;if(t&&t.checklist&&t.checklist[i]){const prev=clean(t),c=clean(t);c.checklist[i].done=true;save("tasks",c);utoast("Đã hoàn thành bước “"+t.checklist[i].t+"”",()=>save("tasks",prev))}break}
     case"finish":{const t=find(id);if(t){const prev=clean(t),c=clean(t);applyStatus(c,"done");save("tasks",c);utoast("Đã hoàn thành “"+t.title+"”",()=>save("tasks",prev))}break}
-    case"pdone":case"pdel":case"padd":case"pfree":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"lvtoggle":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
+    case"pdone":case"pdel":case"padd":case"pfree":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"holload":case"lvtoggle":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
     case"pwho":U.who=id;render();break;
     case"shift":openShift(id);break;
     case"shiftgo":await shiftGo(id);break;
@@ -980,12 +980,12 @@ function teamPlanCard(){
     return`<tr><td><b>${esc(wn(o))}</b></td><td>${ts.length}</td><td class="${ov?"due-bad":""}">${ov}</td><td>${st}</td><td>${n}</td><td>${ex}</td><td><button class="btn sm" data-act="pwho" data-id="${esc(o)}">Xem kế hoạch</button> <button class="btn sm" data-act="pick" data-id="${esc(o)}">Xem việc</button> <button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
   const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(reminderOf(t)&&reminderOf(t).d<0)).sort(sortTasks);
   return`<div class="card" style="margin-bottom:12px"><h3>👥 Cả ban – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""} · kế hoạch ngày ${fdate(N)}</h3>${ROLE==="deputy"?``:""}<div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Quá hạn</th><th>Khai báo ngày mai</th><th>Số việc</th><th>Phát sinh hôm nay</th><th></th></tr>${rows}</table></div></div>
-  <div class="card" style="margin-bottom:12px"><h3>⚠ Việc quá hạn cần chú ý (${att.length})</h3>${att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>'}</div>`}
+  `+fold("over","⚠ Việc quá hạn cần chú ý ("+att.length+")",att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>',att.length>0)}
 /* ----- đổi hạn: cộng dồn từ hạn gốc, quá 7 ngày phải trưởng ban duyệt ----- */
 const apiErr=e=>{try{return JSON.parse(e.message).error||e.message}catch(x){return e&&e.message||"Lỗi"}};
 const lastShift=t=>(t.shifts||[])[(t.shifts||[]).length-1];
 const mineShift=t=>HASAPI&&mode==="db"&&t.owner===ME&&ROLE!=="head";
-const shiftBtn=t=>{if(!mineShift(t))return"";let h="";
+const shiftBtn=t=>{if(!mineShift(t)||t.phatSinh||t.asX)return"";let h="";
   if(t.status!=="done"&&!t.shiftPend&&t.due)h+=`<button class="btn sm" data-act="shift" data-id="${t.id}">⏪ Đổi hạn</button>`;
   if(t.shiftPend)h+=`<button class="btn sm" data-act="shiftcancel" data-id="${t.id}">↩ Rút đề nghị lùi hạn</button>`;
   const e=lastShift(t);if(e&&e.s==="auto"&&t.due===e.to&&nowMs()-e.at<600000)h+=`<button class="btn sm" data-act="shiftundo" data-id="${t.id}" title="Trong 10 phút sau khi lùi">↩ Hoàn tác lùi hạn</button>`;
@@ -1037,6 +1037,8 @@ const UNDO={fn:null,h:null};
 function utoast(msg,fn){UNDO.fn=fn;const t=$("#utoast");t.innerHTML=esc(msg)+' <button class="btn sm" data-act="undo" style="margin-left:10px;color:#222">↩ Hoàn tác</button>';t.classList.add("on");clearTimeout(UNDO.h);UNDO.h=setTimeout(undoDone,5000)}
 function undoDone(){UNDO.fn=null;$("#utoast").classList.remove("on")}
 let REMCLOSED=false;
+const FOLD={};
+const fold=(k,title,body,open)=>`<details class="card" style="margin-bottom:12px" ${(FOLD[k]===undefined?open:FOLD[k])?"open":""} ontoggle="FOLD['${k}']=this.open"><summary style="cursor:pointer;font-weight:600;font-size:17px">${title}</summary><div style="margin-top:10px">${body}</div></details>`;
 function remindBlock(){const n=allReminders().length;return`<details class="card" style="margin-bottom:12px" ${REMCLOSED?"":"open"} ontoggle="REMCLOSED=!this.open"><summary style="cursor:pointer;font-weight:600;font-size:17px">⏰ Nhắc việc (${n})</summary><div style="margin-top:10px">${remindCards()}</div></details>`}
 function prioCard(){const imp=monthTasks(U.month).filter(t=>t.important&&t.status!=="done");return imp.length?`<div class="card" style="margin-bottom:12px"><h3>★ Công việc ưu tiên chưa hoàn thành – ${mLabel(U.month)}</h3>${imp.sort(sortTasks).map(t=>taskCard(t)).join("")}</div>`:""}
 function kpiRow(){const ts=monthTasks(U.month);const done=ts.filter(t=>t.status==="done").length;const over=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
@@ -1053,7 +1055,7 @@ function vToday(){
   if(HEAD&&U.who==="all")h+=teamPlanCard();
   else h+=planCard(sc(),sc()!==ME);
   if(U.lv){if(ROLE!=="head")h+=leaveCard();if(ROLE==="head"||ADMIN)h+=holCard()}
-  return h+kpiRow()}
+  return h+fold("kpi","📊 Tổng quan tháng",kpiRow(),false)}
 /* ----- thao tác của giao diện ----- */
 async function actPlan(a,id,el){
   switch(a){
@@ -1087,6 +1089,7 @@ async function actPlan(a,id,el){
     case"leaveadd":return leaveAdd()
     case"leavedel":return leaveDel(el.dataset.id)
     case"holadd":return holAdd()
+    case"holload":return holLoad(el.dataset.y)
     case"holdel":return holDel(id)
     case"wkprev":U.wk=(U.wk||0)-1;render();return
     case"wknext":U.wk=(U.wk||0)+1;render();return
@@ -1112,11 +1115,17 @@ async function leaveDel(v){const [a,b]=v.split("|");try{for(const d of dateRange
 function holCard(){const l=S.holidays.filter(x=>x&&x.d>=addD(today(),-30)).sort((a,b)=>a.d<b.d?-1:1);
   return`<div class="card" style="margin-bottom:12px"><h3>🎌 Ngày nghỉ lễ chung của Ban</h3><div class="mut" style="font-size:14px;margin-bottom:8px">Áp dụng cho cả ban; bot không nhắc những ngày này.</div>
   <div class="row"><label class="mut">Từ <input type="date" id="hl1"></label><label class="mut">đến <input type="date" id="hl2"></label><input id="hln" placeholder="Tên ngày lễ (vd: Tết Dương lịch)" ${INP}><button class="btn pri" data-act="holadd">Thêm</button></div>
+  <div class="row" style="margin-top:6px"><span class="mut" style="font-size:14px">Nạp sẵn lịch nghỉ lễ:</span>${Object.keys(HOLS).map(y=>`<button class="btn sm" data-act="holload" data-y="${y}">Năm ${y}</button>`).join("")}</div>
   ${l.length?l.map(x=>`<div class="note"><div class="tx">${fdate(x.d)} · ${esc(x.name||"Nghỉ lễ")}</div><button class="btn sm danger" data-act="holdel" data-id="${x.d}">✕</button></div>`).join(""):'<div class="mut" style="margin-top:6px">Chưa có ngày nghỉ lễ nào sắp tới.</div>'}</div>`}
 async function saveHol(list){S.holidays=list;render();try{await DB.doc("calendar/holidays").set({days:list})}catch(e){toast("Không lưu được ngày nghỉ lễ")}}
 async function holAdd(){const a=$("#hl1").value,b=$("#hl2").value||a,n=$("#hln").value.trim();
   if(!a||b<a){toast("Chọn khoảng ngày hợp lệ");return}if(!n){toast("Nhập tên ngày lễ");return}if(dayDiff(b,a)>30){toast("Tối đa 30 ngày một lần");return}
   const have=new Map(S.holidays.map(x=>[x.d,x]));dateRange(a,b).forEach(d=>have.set(d,{d,name:n}));await saveHol([...have.values()].sort((x,y)=>x.d<y.d?-1:1));toast("Đã thêm ngày nghỉ lễ")}
+const HOLS={2026:[["2026-01-01","2026-01-01","Tết Dương lịch"],["2026-02-14","2026-02-22","Tết Nguyên đán"],["2026-04-26","2026-04-27","Giỗ Tổ Hùng Vương"],["2026-04-30","2026-05-01","Giải phóng miền Nam, Quốc tế Lao động"],["2026-08-31","2026-09-02","Quốc khánh"]],
+2027:[["2027-01-01","2027-01-01","Tết Dương lịch"],["2027-02-05","2027-02-09","Tết Nguyên đán"],["2027-04-16","2027-04-16","Giỗ Tổ Hùng Vương"],["2027-04-30","2027-05-03","Giải phóng miền Nam, Quốc tế Lao động"],["2027-09-02","2027-09-03","Quốc khánh"]]};
+async function holLoad(y){const L=HOLS[y];if(!L)return;const have=new Map(S.holidays.map(x=>[x.d,x]));let n=0;
+  L.forEach(([a,b,nm])=>dateRange(a,b).forEach(d=>{if(!have.has(d)){have.set(d,{d,name:nm});n++}}));
+  await saveHol([...have.values()].sort((x,y)=>x.d<y.d?-1:1));toast(n?"Đã nạp "+n+" ngày nghỉ lễ "+y+" – kiểm tra lại theo thông báo chính thức":"Năm "+y+" đã có đủ")}
 async function holDel(d){await saveHol(S.holidays.filter(x=>x.d!==d))}
 
 /* ----- kế hoạch tuần: thứ Hai đến thứ Bảy ----- */
