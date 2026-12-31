@@ -885,7 +885,10 @@ document.addEventListener("change",e=>{const el=e.target;if(!el||!el.dataset)ret
 S.plans={};
 const SHIFT_MAX=7;
 /* ----- tài liệu kế hoạch ngày: members/<uid>/plans/<yyyy-mm-dd> ----- */
-const planOf=(o,d)=>((S.plans[o]||{})[d])||{date:d,items:[],removed:[],declared:false,locked:false,extras:[]};
+const planOf=(o,d)=>{const p=((S.plans[o]||{})[d])||{date:d,items:[],removed:[],declared:false,locked:false,extras:[]};
+  if(!S.tasks.length&&!(typeof ready!=="undefined"&&ready))return p;const lv=x=>!x.ref||S.tasks.some(t=>t.id===x.ref);   // bỏ mục của việc đã bị xoá
+  const it=(p.items||[]).filter(lv),ex=(p.extras||[]).filter(lv);
+  return(it.length===(p.items||[]).length&&ex.length===(p.extras||[]).length)?p:Object.assign({},p,{items:it,extras:ex})};
 const exOf=(o,d)=>planOf(o,d).extras||[];
 async function mutPlan(o,d,fn){
   const p=clean(planOf(o,d));p.date=d;p.items=p.items||[];p.removed=p.removed||[];p.extras=p.extras||[];fn(p);
@@ -994,9 +997,10 @@ function fyiCard(){const lim=Date.now()-14*864e5;const l=S.tasks.filter(t=>t.own
 function planRows(m){
   const list=ROLE==="member"?[ME]:owners().filter(o=>!(ROLE==="head"&&o===ME));
   const see=o=>ROLE==="head"||o===ME;
-  return list.map(o=>{const docs=Object.entries(S.plans[o]||{}).filter(([d])=>d.slice(0,7)===m).map(x=>x[1]);
-    const plan=docs.reduce((a,p)=>a+(p.items||[]).length,0),extra=docs.reduce((a,p)=>a+(p.extras||[]).length,0)+asxN(o,m);
-    const done=docs.reduce((a,p)=>a+(p.items||[]).filter(itemDone).length,0);
+  return list.map(o=>{const lv=x=>!x.ref||!!taskOf(x.ref);   // bỏ các mục của việc đã bị xoá
+    const docs=Object.entries(S.plans[o]||{}).filter(([d])=>d.slice(0,7)===m).map(x=>x[1]);
+    const plan=docs.reduce((a,p)=>a+(p.items||[]).filter(lv).length,0),extra=docs.reduce((a,p)=>a+(p.extras||[]).filter(lv).length,0)+asxN(o,m);
+    const done=docs.reduce((a,p)=>a+(p.items||[]).filter(lv).filter(itemDone).length,0);
     const ev=S.tasks.filter(t=>t.owner===o).flatMap(t=>(t.shifts||[]).filter(e=>e.at&&ymd(new Date(e.at)).slice(0,7)===m));
     return{o,plan,extra,done,know:see(o),sh:{n:ev.length,d:ev.reduce((a,e)=>a+(e.days||0),0),o7:ev.filter(e=>e.over).length,ok:ev.filter(e=>e.s==="ok").length,no:ev.filter(e=>e.s==="no").length}}})}
 function planStatsCard(){
