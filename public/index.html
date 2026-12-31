@@ -454,7 +454,7 @@ function taskCard(t,compact){
     <div class="meta"><span class="tag ${t.status}">${STATUS[t.status]}</span><span class="tag ${t.priority}">Ưu tiên ${PRI[t.priority].toLowerCase()}</span>
      ${HEAD&&U.who==="all"?`<span class="tag">🧑‍💼 ${esc(wn(t.owner))}</span>`:""}${t.category?`<span class="tag">${esc(t.category)}${t.subcat?" › "+esc(t.subcat):""}</span>`:""}${t.phatSinh?`<span class="tag med" title="Việc phát sinh ghi ở tab Hôm nay">⚡ phát sinh</span>`:""}${t.assignee&&!(HEAD&&U.who==="all")?`<span>👤 ${esc(t.assignee)}</span>`:""}${due}${shiftTag(t)}
      ${na?`<span>📎 ${na}</span>`:""}${cmOf(t.id).length?`<span title="Bình luận">💬 ${cmOf(t.id).length}</span>`:""}${nc.length?`<span>☑ ${ncd}/${nc.length}</span>`:""}${nc.some(stepLate)&&t.status!=="done"?`<span class="due-bad" title="Có bước quá hạn">⚠ ${nc.filter(stepLate).length} bước quá hạn</span>`:""}${t.review&&t.status!=="done"&&t.review.decision==="rejected"?`<span class="tag blocked" title="${esc(t.review.note)}">✕ Bị trả lại: ${esc(t.review.note.length>40?t.review.note.slice(0,40)+"…":t.review.note)}</span>`:""}${t.review&&t.status==="done"&&t.review.decision==="approved"?`<span class="tag done">✓ Trưởng ban đã duyệt</span>`:""}${needsExplain(t)&&!hasEx(t)?`<span class="tag blocked">⚠ Cần giải trình: ${esc(needsExplain(t))}</span>`:""}${t.assignedBy?`<span class="tag asg asg-${t.assignedRole||"x"}">📌 ${ASGL[t.assignedRole]||"Được giao việc"}${t.seen?" · ✓ đã nhận":(t.owner===ME&&!HEAD?" · MỚI":" · chưa nhận")}</span>`:""}${t.fromMinutes?`<span class="tag" title="${esc(t.fromMinutesTitle||"")}">📝 theo biên bản họp${t.fromMinutesDate?" "+fdate(t.fromMinutesDate):""}</span>`:""}${t.carriedFrom?`<span class="tag">↪ chuyển từ ${mLabel(t.carriedFrom)}</span>`:""}${t.carried?`<span class="tag">đã chuyển sang ${mLabel(t.carried)}</span>`:""}</div>
-    ${t.status==="done"&&!compact&&canEditTask(t)?`<div style="margin-top:4px"><button class="btn sm" data-act="fb" data-id="${t.id}">✎ ${t.fbNote||t.fbIssue||t.fbProp?"Sửa nhận xét":"Nhận xét · vướng mắc · đề xuất"}</button></div>`:""}${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(exText(t).length>200?exText(t).slice(0,200)+"…":exText(t))}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
+    ${t.status==="done"&&!compact&&canEditTask(t)?`<div style="margin-top:4px"><button class="btn sm" data-act="fb" data-id="${t.id}">✎ ${t.fbIssue||t.fbProp?"Sửa vướng mắc · đề xuất":"Vướng mắc · đề xuất"}</button></div>`:""}${hasEx(t)&&!compact?`<div style="margin-top:4px;font-size:14px"><b>Giải trình:</b> ${esc(exText(t).length>200?exText(t).slice(0,200)+"…":exText(t))}</div>`:""}${t.note&&!compact?`<div class="mut" style="margin-top:4px;white-space:pre-wrap">${esc(t.note.length>160?t.note.slice(0,160)+"…":t.note)}</div>`:""}</div>
    <div class="side"><select class="st" data-act="setst" ${canEditTask(t)?"":"disabled "}data-id="${t.id}">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||k===t.status).map(([k,v])=>`<option value="${k}" ${t.status===k?"selected":""}>${v}</option>`).join("")}</select>
     ${nb}${shiftBtn(t)}</div></div>`;
 }
@@ -647,7 +647,7 @@ function openTask(id,presetOwner){
    <label class="kh">Tháng kế hoạch<input type="month" id="f_month" value="${esc(D.month)}"></label>
    <label class="w" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="f_imp" style="width:auto" ${D.important?"checked":""}> <b style="color:#e0a100">★ Đánh dấu công việc quan trọng cần ưu tiên</b></label>
    <label class="w">Ghi chú / nội dung xử lý<textarea id="f_note" rows="3">${esc(D.note)}</textarea></label>
-   <div class="w" id="fb_w" style="grid-column:1/-1;display:${D.status==="done"?"":"none"}"><div class="f" style="margin:0"><label class="w">Nhận xét về kết quả<textarea id="f_fbn" rows="2" placeholder="Kết quả đạt được, lưu ý…">${esc(D.fbNote||"")}</textarea></label><label class="w">Khó khăn, vướng mắc (nếu có)<textarea id="f_fbi" rows="2">${esc(D.fbIssue||"")}</textarea></label><label class="w">Đề xuất, kiến nghị (nếu có)<textarea id="f_fbp" rows="2">${esc(D.fbProp||"")}</textarea></label></div></div>
+   <div class="w" id="fb_w" style="grid-column:1/-1;display:${D.status==="done"?"":"none"}"><div class="f" style="margin:0"><label class="w">Khó khăn, vướng mắc (nếu có)<textarea id="f_fbi" rows="2">${esc(D.fbIssue||"")}</textarea></label><label class="w">Đề xuất, kiến nghị (nếu có)<textarea id="f_fbp" rows="2">${esc(D.fbProp||"")}</textarea></label></div></div>
    ${(()=>{const r=needsExplain(D);return r||hasEx(D)?exField(D,r):""})()}
    <div class="w kh" style="grid-column:1/-1"><div style="font-size:14px;color:var(--mut)">Các bước thực hiện (checklist)</div><div id="chk"></div>
      <div class="row" style="margin-top:6px"><input id="chk_new" placeholder="Thêm bước…" style="flex:1"><input type="date" id="chk_due" title="Thời hạn của bước (bắt buộc)" style="width:auto;flex:none"><button class="btn sm" data-act="chkadd" type="button">+ Thêm</button></div></div>
@@ -702,7 +702,7 @@ function readForm(){
   if($("#f_owner"))D.owner=$("#f_owner").value;
   D.title=$("#f_title").value.trim();D.category=$("#f_cat").value;D.subcat=SUBS[D.category]?$("#f_sub").value:"";if(ROLE==="deputy"&&D.owner!==ME)D.category=DEPT;D.assignee=$("#f_who").value.trim();D.priority=$("#f_pri").value;
   D.status=$("#f_st").value;D.due=$("#f_due").value;D.remindDays=Math.max(0,Number($("#f_rd").value)||0);D.month=$("#f_month").value||U.month;
-  D.important=$("#f_imp").checked;D.note=$("#f_note").value;if($("#f_fbn")){D.fbNote=$("#f_fbn").value.trim();D.fbIssue=$("#f_fbi").value.trim();D.fbProp=$("#f_fbp").value.trim()}
+  D.important=$("#f_imp").checked;D.note=$("#f_note").value;if($("#f_fbi")){D.fbIssue=$("#f_fbi").value.trim();D.fbProp=$("#f_fbp").value.trim()}
   document.querySelectorAll("[data-ci]").forEach(el=>D.checklist[el.dataset.ci].done=el.checked);
   document.querySelectorAll("[data-ct]").forEach(el=>D.checklist[el.dataset.ct].t=el.value);
   document.querySelectorAll("[data-cd]").forEach(el=>D.checklist[el.dataset.cd].due=el.value||"");
@@ -753,8 +753,8 @@ function copyText(t){
 function fallbackCopy(t){const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");toast("Đã sao chép")}catch(e){toast("Hãy chọn và sao chép thủ công")}a.remove()}
 function csvOf(m){
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const rows=[["Thành viên","Công việc","Nhóm việc","Người phụ trách","Ưu tiên","Quan trọng","Trạng thái","Hạn","Ngày hoàn thành","Ghi chú","Số tài liệu","Giải trình trễ hạn/tồn","Hạn gốc","Số lần lùi hạn","Mục con","Nhận xét","Khó khăn, vướng mắc","Đề xuất"]];
-  monthTasks(m).sort(sortTasks).forEach(t=>rows.push([wn(t.owner),t.title,t.category,t.assignee,PRI[t.priority],t.important?"Có":"",STATUS[t.status],t.due,t.doneAt?t.doneAt.slice(0,10):"",t.note,(t.attachments||[]).length,t.explain?exText(t):"",t.due0||t.due,(t.shifts||[]).length,t.subcat||"",t.fbNote||"",t.fbIssue||"",t.fbProp||""]));
+  const rows=[["Thành viên","Công việc","Nhóm việc","Người phụ trách","Ưu tiên","Quan trọng","Trạng thái","Hạn","Ngày hoàn thành","Ghi chú","Số tài liệu","Giải trình trễ hạn/tồn","Hạn gốc","Số lần lùi hạn","Mục con","Khó khăn, vướng mắc","Đề xuất"]];
+  monthTasks(m).sort(sortTasks).forEach(t=>rows.push([wn(t.owner),t.title,t.category,t.assignee,PRI[t.priority],t.important?"Có":"",STATUS[t.status],t.due,t.doneAt?t.doneAt.slice(0,10):"",t.note,(t.attachments||[]).length,t.explain?exText(t):"",t.due0||t.due,(t.shifts||[]).length,t.subcat||"",t.fbIssue||"",t.fbProp||""]));
   return "﻿"+rows.map(r=>r.map(q).join(",")).join("\r\n");
 }
 async function carryOver(){
@@ -1049,7 +1049,7 @@ async function actPlan(a,id,el){
     case"pfree":{const v=$("#pf").value.trim(),c=$("#pc").value,sb=$("#pc_s").value;if(!v){toast("Gõ tên việc cần thêm");return}if(!c){toast("Chọn nhóm việc");return}if(SUBS[c]&&!sb){toast("Chọn mục con");return}
       const D1=tom(),t={id:uid("t"),owner:ME,title:v,month:D1.slice(0,7),category:c,subcat:sb,assignee:wn(ME),priority:"med",important:false,status:"doing",progress:0,due:D1,remindDays:3,note:"Việc gõ thêm khi lập kế hoạch ngày "+fdate(D1),checklist:[],attachments:[],createdAt:Date.now(),planFree:true};
       await save("tasks",t);return mutPlan(ME,D1,p=>p.items.push({id:uid("p"),t:v,ref:t.id,cat:c,done:false}))}
-    case"fb":openTask(id);setTimeout(()=>{const w=$("#fb_w");if(w){w.style.display="";const f=$("#f_fbn");if(f)f.focus()}},60);return
+    case"fb":openTask(id);setTimeout(()=>{const w=$("#fb_w");if(w){w.style.display="";const f=$("#f_fbi");if(f)f.focus()}},60);return
     case"xedit":U.xe=id;render();return
     case"xcancel":U.xe=null;render();return
     case"xsave":{const v=$("#xe_t").value.trim(),c=$("#xe_c").value,sb=$("#xe_c_s").value;if(!v||!c){toast("Nhập tên việc và chọn nhóm việc");return}if(SUBS[c]&&!sb){toast("Chọn mục con");return}U.xe=null;
@@ -1147,7 +1147,6 @@ function repTaskLine(t,M){
   const done=t.status==="done",late=done&&t.due&&t.doneAt&&t.doneAt.slice(0,10)>t.due,od=!done&&t.due&&t.due<today()&&!t.carried;
   const st=done?"Hoàn thành"+(t.doneAt?" "+fdate(t.doneAt.slice(0,10)):"")+(late?" – trễ hạn":t.due?" – đúng hạn":""):STATUS[t.status]+(t.carried?" – đã chuyển sang "+mLabel(t.carried):od?" – quá hạn":"");
   const ex=[];if(hasEx(t))ex.push("Giải trình: "+exText(t).replace(/\n/g," "));else if(needsExplain(t))ex.push("Giải trình: (chưa có)");
-  if(t.fbNote&&t.fbNote.trim())ex.push("Nhận xét: "+t.fbNote.trim().replace(/\n/g," "));
   return{head:(t.important?"[★] ":"")+t.title+M.who(t)+(t.due?" – hạn "+fdate(t.due):"")+" – "+st,ex};
 }
 function buildReport(m){
@@ -1155,7 +1154,7 @@ function buildReport(m){
   L.push("BÁO CÁO TỔNG KẾT CÔNG VIỆC "+mLabel(m).toUpperCase()+" – BAN PHÁP CHẾ","");
   if(!M.allv)L.push("Người báo cáo: "+wn(sc()),"");
   L.push("I. TỔNG QUAN","- Tổng số công việc: "+s.ts.length,"- Hoàn thành: "+s.done.length+" – đúng hạn: "+s.onTime.length+", trễ hạn: "+s.late.length,"- Chưa hoàn thành: "+s.open.length+" (quá hạn: "+s.overdue.length+", đã chuyển tháng sau: "+s.carried.length+")","- Công việc ưu tiên: "+s.imp.length+", đã hoàn thành "+s.imp.filter(t=>t.status==="done").length,"");
-  L.push("II. KẾT QUẢ THEO NHÓM VIỆC (bao gồm các việc hoàn thành, chưa hoàn thành)");
+  L.push("II. KẾT QUẢ THEO NHÓM VIỆC");
   if(!M.groups.length)L.push("(không có)");
   M.groups.forEach((g,gi)=>{L.push((gi+1)+". "+g.name+" ("+g.d+"/"+g.n+" hoàn thành)");
     g.subs.forEach((sb,si)=>{const pre=sb.name?(gi+1)+"."+(si+1)+". "+sb.name+" ("+sb.d+"/"+sb.n+")":"";if(pre)L.push("   "+pre);
@@ -1173,7 +1172,7 @@ function docOf(m){
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Báo cáo ${esc(mLabel(m))}</title></head><body style="font-family:'Times New Roman';font-size:13pt">
   <h2 style="text-align:center">BÁO CÁO TỔNG KẾT CÔNG VIỆC ${esc(mLabel(m).toUpperCase())}<br>BAN PHÁP CHẾ</h2>${M.allv?"":`<p><b>Người báo cáo:</b> ${esc(wn(sc()))}</p>`}
   <h3>I. TỔNG QUAN</h3><ul><li>Tổng số công việc: ${s.ts.length}</li><li>Hoàn thành: ${s.done.length} – đúng hạn: ${s.onTime.length}, trễ hạn: ${s.late.length}</li><li>Chưa hoàn thành: ${s.open.length} (quá hạn: ${s.overdue.length}, đã chuyển tháng sau: ${s.carried.length})</li><li>Công việc ưu tiên: ${s.imp.length}, đã hoàn thành ${s.imp.filter(t=>t.status==="done").length}</li></ul>
-  <h3>II. KẾT QUẢ THEO NHÓM VIỆC <small>(bao gồm các việc hoàn thành, chưa hoàn thành)</small></h3>${grp||"<p>(không có)</p>"}
+  <h3>II. KẾT QUẢ THEO NHÓM VIỆC</h3>${grp||"<p>(không có)</p>"}
   <h3>III. KHÓ KHĂN, VƯỚNG MẮC</h3>${li(M.issues.map(i=>`<li><b>${esc(i.t.title)}</b>${esc(i.who)}: ${h(i.x)}</li>`))}
   <h3>IV. ĐỀ XUẤT, KIẾN NGHỊ</h3>${li(M.props.map(i=>`<li><b>${esc(i.t.title)}</b>${esc(i.who)}: ${h(i.x)}</li>`))}
   <h3>V. KẾ HOẠCH TRỌNG TÂM THÁNG SAU (${esc(mLabel(M.nm))})</h3>${li(M.next.map(t=>`<li>${esc((t.important?"★ ":"")+t.title+M.who(t))}${t.category?` [${esc(t.category+(t.subcat?" › "+t.subcat:""))}]`:""}${t.due?" – hạn "+fdate(t.due):""}</li>`))}</body></html>`;
