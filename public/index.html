@@ -1146,7 +1146,7 @@ function repModel(m){
 function repTaskLine(t,M){
   const done=t.status==="done",late=done&&t.due&&t.doneAt&&t.doneAt.slice(0,10)>t.due,od=!done&&t.due&&t.due<today()&&!t.carried;
   const st=done?"Hoàn thành"+(t.doneAt?" "+fdate(t.doneAt.slice(0,10)):"")+(late?" – trễ hạn":t.due?" – đúng hạn":""):STATUS[t.status]+(t.carried?" – đã chuyển sang "+mLabel(t.carried):od?" – quá hạn":"");
-  const ex=[];if(hasEx(t))ex.push("Giải trình: "+t.explain.text.replace(/\n/g," "));else if(needsExplain(t))ex.push("Giải trình: (chưa có)");
+  const ex=[];if(hasEx(t))ex.push("Giải trình: "+exText(t).replace(/\n/g," "));else if(needsExplain(t))ex.push("Giải trình: (chưa có)");
   if(t.fbNote&&t.fbNote.trim())ex.push("Nhận xét: "+t.fbNote.trim().replace(/\n/g," "));
   return{head:(t.important?"[★] ":"")+t.title+M.who(t)+(t.due?" – hạn "+fdate(t.due):"")+" – "+st,ex};
 }
