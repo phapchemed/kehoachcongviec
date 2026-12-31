@@ -960,10 +960,13 @@ function teamPlanCard(){
   const m=U.month;const N=tom();
   const rows=owners().filter(o=>o!==ME).map(o=>{const N=tom(o),p=planOf(o,N),n=(p.declared||p.locked)?p.items.length:tomorrowItems(o).length,ex=exOf(o,today()).length+asxN(o);
     const ts=S.tasks.filter(t=>t.owner===o&&t.month===m);const ov=ts.filter(t=>{const r=reminderOf(t);return r&&r.d<0}).length;
+    const exs=exOf(o,today()),refs=new Set(exs.map(x=>x.ref)),tdl=todayItems(o).filter(x=>!refs.has(x.ref||x.id));
+    const dn=S.tasks.filter(t=>t.owner===o&&t.status==="done"&&t.due===today()&&!refs.has(t.id)&&!tdl.some(x=>(x.ref||x.id)===t.id)).length;
+    const tdt=tdl.length+exs.length+dn,tdd=dn+tdl.filter(x=>x.done).length+exs.filter(x=>{const k=taskOf(x.ref);return k?k.status==="done":x.done}).length,tdn=tdt?`${tdd}/${tdt}`:"0";
     const st=p.declared?'<span class="tag done">✓ Đã khai báo</span>':(locked(o)?'<span class="tag">Đã chốt · bản nháp tự động</span>':'<span class="tag med">Chưa khai báo (hạn 17:30)</span>');
-    return`<tr><td><b>${esc(wn(o))}</b></td><td>${ts.length}</td><td class="${ov?"due-bad":""}">${ov}</td><td>${st}</td><td>${n}</td><td>${ex}</td><td><button class="btn sm" data-act="pwho" data-id="${esc(o)}">Xem kế hoạch</button> <button class="btn sm" data-act="pick" data-id="${esc(o)}">Xem việc</button> <button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
+    return`<tr><td><b>${esc(wn(o))}</b></td><td>${ts.length}</td><td class="${ov?"due-bad":""}">${ov}</td><td>${tdn}</td><td><button class="btn sm" data-act="pwho" data-id="${esc(o)}">Xem hôm nay</button> <button class="btn sm" data-act="pick" data-id="${esc(o)}">Xem công việc</button> <button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
   const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(reminderOf(t)&&reminderOf(t).d<0)).sort(sortTasks);
-  return`<div class="card" style="margin-bottom:12px"><h3>👥 Cả ban – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""} · kế hoạch ngày ${fdate(N)}</h3>${ROLE==="deputy"?``:""}<div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Quá hạn</th><th>Khai báo ngày mai</th><th>Số việc</th><th>Phát sinh hôm nay</th><th></th></tr>${rows}</table></div></div>
+  return`<div class="card" style="margin-bottom:12px"><h3>👥 Cả ban – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""} · hôm nay ${fdate(today())}</h3><div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Quá hạn</th><th>Việc hôm nay (xong/tổng)</th><th></th></tr>${rows}</table></div></div>
   `+fold("over","⚠ Việc quá hạn cần chú ý ("+att.length+")",att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>',att.length>0)}
 /* ----- đổi hạn: cộng dồn từ hạn gốc, quá 7 ngày phải trưởng ban duyệt ----- */
 const apiErr=e=>{try{return JSON.parse(e.message).error||e.message}catch(x){return e&&e.message||"Lỗi"}};
