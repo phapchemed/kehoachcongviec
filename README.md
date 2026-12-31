@@ -129,3 +129,4 @@ Giao diện có 4 tab: **Hôm nay**, **Công việc**, **Bảng tin**, **Tổng 
 - **Bảng Cả ban (tab Hôm nay):** cột Tổng việc, Quá hạn, Việc hôm nay (xong/tổng); nút “Xem hôm nay” (khung Việc hôm nay của người đó) và “Xem công việc” (tab Công việc lọc theo người).
 - **Bảng Cả ban:** các số là liên kết — Tổng số công việc → tab Công việc của người đó; Quá hạn / Sắp đến hạn → danh sách việc ngay dưới bảng; Việc hôm nay → khung Việc hôm nay của người đó. Chỉ còn nút “+ Giao việc”. Tab Công việc bỏ khối Nhắc việc.
 - **Sắp xếp danh sách công việc:** ô “↕” cạnh bộ lọc (Hạn gần nhất — mặc định, Hạn xa nhất, Mới tạo trước, Tên A–Z, Ưu tiên cao trước); việc đã xong luôn ở cuối.
+- **Kế hoạch ngày không còn khoá lúc 17:30:** vẫn nhập, sửa, gửi lại được cả sau 17:30. Bot nhắc lúc 17:00; 17:30 máy chủ chỉ tự điền bản nháp cho người chưa khai báo (không khoá).

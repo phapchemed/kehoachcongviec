@@ -301,7 +301,7 @@ async function remindTick() {
   if (new Date(today + 'T00:00:00Z').getUTCDay() === 0 || (await holidaySet()).has(today)) { console.log('Nhắc việc Telegram: bỏ qua (Chủ nhật hoặc ngày lễ)'); return; }
   const r = await runReminders(appOrigin() || 'https://t.me/' + BOT_USER, true); console.log('Nhắc việc Telegram:', JSON.stringify(r));
 }
-/* ---------- kế hoạch ngày: nhắc lúc 17:00, tự chốt bản nháp lúc 17:30 ---------- */
+/* ---------- kế hoạch ngày: nhắc lúc 17:00, 17:30 tự điền bản nháp (không khoá, vẫn sửa được) ---------- */
 const vnMinutes = () => { const n = vnNow(); return n.getUTCHours() * 60 + n.getUTCMinutes(); };
 const planUsers = async () => (await store.listUsers()).filter(u => u.approved && !isHeadUser(u));   // người phải khai báo: thành viên, phó phòng, thư ký
 /* ngày làm việc: không phải Chủ nhật, không phải ngày lễ chung (calendar/holidays), không phải ngày người đó báo nghỉ (plans/<ngày>.off) */
@@ -323,7 +323,7 @@ async function planRemindTick() {
     if (!(await workDay(u.id, today, hol))) continue;       // đang nghỉ, nghỉ lễ hoặc Chủ nhật: không nhắc
     const next = await nextFor(u.id, today, hol); if (!next) continue;
     const d = await store.getDoc('members/' + u.id + '/plans/' + next); if (d && (d.declared || d.locked)) continue;
-    await tgSend(u.id, `🗓 <b>Nhắc khai báo kế hoạch</b>\nBạn chưa khai báo kế hoạch ngày ${fdateY(next)}. Hạn khai báo <b>17:30</b>.\n\n<a href="${h(appOrigin() || 'https://t.me/' + BOT_USER)}">Mở BPC Flow</a>`); n++; await sleep(60);
+    await tgSend(u.id, `🗓 <b>Nhắc khai báo kế hoạch</b>\nBạn chưa khai báo kế hoạch ngày ${fdateY(next)}. Hãy khai báo trước khi hết ngày.\n\n<a href="${h(appOrigin() || 'https://t.me/' + BOT_USER)}">Mở BPC Flow</a>`); n++; await sleep(60);
   }
   console.log('Nhắc khai báo kế hoạch:', n);
 }
@@ -340,9 +340,9 @@ async function planLockTick() {
     const planToday = await store.getDoc('members/' + u.id + '/plans/' + today), p = 'members/' + u.id + '/plans/' + next;
     const cur = (await store.getDoc(p)) || { date: next, items: [], removed: [], declared: false, extras: [] };
     if (!cur.declared) { cur.items = plan.materialise(plan.tomorrowItems(tasks, planToday, cur, today, next)); cur.removed = []; cur.auto = true; auto++; }
-    cur.date = next; cur.locked = true; cur.lockedAt = Date.now(); await store.setDoc(p, cur); broadcast(p);
+    cur.date = next; await store.setDoc(p, cur); broadcast(p);
   }
-  console.log('Chốt kế hoạch sau ngày', today, '– tự chốt bản nháp:', auto);
+  console.log('Điền bản nháp kế hoạch sau ngày', today, '– tự điền:', auto);
 }
 const parentOf = p => p.split('/').slice(0, -1).join('/');
 

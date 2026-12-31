@@ -917,14 +917,14 @@ function tomorrowItems(o){
   dueItems(o,tom(o),today()).forEach(x=>{if(!p.removed.includes(x.key)&&!seen.has(x.t)){seen.add(x.t);out.push(Object.assign({auto:true},x))}});
   p.items.forEach(x=>out.push({key:"m:"+x.id,id:x.id,t:x.t,ref:x.ref,step:x.step,cat:x.cat||"",parent:(taskOf(x.ref)||{}).title}));
   return out}
-const lockedNow=()=>{const v=new Date(nowMs()+7*3600e3);return v.getUTCHours()*60+v.getUTCMinutes()>=1050};   // 17:30
-const locked=o=>lockedNow()||!!planOf(o||ME,tom(o)).locked;
+const lockedNow=()=>false;   // không còn khoá nhập kế hoạch lúc 17:30
+const locked=o=>false;
 const asxN=(o,m)=>S.tasks.filter(t=>t.owner===o&&t.assignedBy&&t.asX&&(!m||t.month===m)).length;
 function deadline(o){const T=tom(o),p=planOf(o,T);const dow=new Date(today()+"T12:00:00").getDay();
   const sat=addD(today(),1),off=dow===5&&!!planOf(o,sat).off;
   const satBox=dow===5&&!lockedNow()?`<div class="row" style="margin-top:8px"><b>Thứ Bảy (${fdate(sat)}) bạn:</b><button class="btn sm ${off?"":"pri"}" data-act="satoff" data-v="work">Có đi làm</button><button class="btn sm ${off?"pri":""}" data-act="satoff" data-v="off">Nghỉ</button><span class="mut" style="font-size:14px">${off?"Hôm nay khai kế hoạch cho thứ Hai.":"Hôm nay khai kế hoạch cho thứ Bảy."}</span></div>`:"";
-  if(p.declared)return`<div class="alert" style="border-left-color:var(--ok)">✓ Đã khai báo kế hoạch ${fdate(T)}${locked(o)?" (đã chốt lúc 17:30)":". Bạn còn sửa được đến 17:30."}${satBox}</div>`;
-  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(T)}</b>${T!==addD(today(),1)?" (ngày làm việc kế tiếp)":""} trước <b>17:30</b>. Kiểm tra bản nháp, bổ sung rồi bấm “Gửi kế hoạch”.${satBox}</div>`;
+  if(p.declared)return`<div class="alert" style="border-left-color:var(--ok)">✓ Đã khai báo kế hoạch ${fdate(T)}. Bạn vẫn sửa được và gửi lại.${satBox}</div>`;
+  if(!locked(o))return`<div class="alert info">⏰ Khai báo kế hoạch <b>${fdate(T)}</b>${T!==addD(today(),1)?" (ngày làm việc kế tiếp)":""} trong ngày. Kiểm tra bản nháp, bổ sung rồi bấm “Gửi kế hoạch”.${satBox}</div>`;
   return`<div class="alert info">🔒 Quá 17:30: kế hoạch ${fdate(T)} đã <b>tự chốt</b>.</div>`}
 const asgTag=ref=>{const tk=taskOf(ref);return tk&&tk.assignedBy?`<span class="tag asg asg-${tk.assignedRole||"x"}">📌 ${ASGL[tk.assignedRole]||"Được giao"}</span> `:""};
 const INP='style="flex:1;min-width:160px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 8px"';
@@ -965,7 +965,7 @@ function teamPlanCard(){
     const exs=exOf(o,today()),refs=new Set(exs.map(x=>x.ref)),tdl=todayItems(o).filter(x=>!refs.has(x.ref||x.id));
     const dn=S.tasks.filter(t=>t.owner===o&&t.status==="done"&&t.due===today()&&!refs.has(t.id)&&!tdl.some(x=>(x.ref||x.id)===t.id)).length;
     const tdt=tdl.length+exs.length+dn,tdd=dn+tdl.filter(x=>x.done).length+exs.filter(x=>{const k=taskOf(x.ref);return k?k.status==="done":x.done}).length,tdn=tdt?`${tdd}/${tdt}`:"0";
-    const st=p.declared?'<span class="tag done">✓ Đã khai báo</span>':(locked(o)?'<span class="tag">Đã chốt · bản nháp tự động</span>':'<span class="tag med">Chưa khai báo (hạn 17:30)</span>');
+    const st=p.declared?'<span class="tag done">✓ Đã khai báo</span>':(locked(o)?'<span class="tag">Đã chốt · bản nháp tự động</span>':'<span class="tag med">Chưa khai báo</span>');
     const up=ts.filter(t=>{const q=reminderOf(t);return q&&q.d>0}).length;
     const A=(act,k,v,bad)=>v?`<a href="#" class="tl ${bad?"due-bad":""}" data-act="${act}" data-id="${esc(o)}" data-k="${k}">${v}</a>`:`<span class="mut">0</span>`;
     return`<tr><td><b>${esc(wn(o))}</b></td><td>${A("pick","",ts.length)}</td><td>${A("tmlist","over",ov,true)}</td><td>${A("tmlist","soon",up)}</td><td>${A("pwho","",tdn==="0"?0:tdn)}</td><td><button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
