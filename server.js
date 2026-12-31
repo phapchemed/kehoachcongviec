@@ -146,7 +146,8 @@ async function guardTaskDue(u, p, body) {
   } else { body.due0 = body.due || ''; body.shifts = []; body.shiftPend = null; }
 }
 /* chủ việc không được sửa các trường do cấp trên quyết định; việc tự tạo không được giả mạo người giao; bước checklist mới phải có hạn */
-const ASSIGNED_LOCK = ['title', 'category', 'priority', 'month', 'important', 'assignee', 'assignedBy', 'assignedRole', 'assignedAt', 'asX', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate'];
+const SUBS = { 'Doanh nghiệp': ['Quan hệ cổ đông nước ngoài', 'Họp hội đồng quản trị', 'Đăng ký doanh nghiệp', 'Chào bán cổ phần', 'Sở hữu trí tuệ', 'Kỷ luật/khiếu nại', 'Khuyến mại', 'Công nợ khó đòi', 'Ủy quyền/phân quyền', 'Rà soát hợp đồng', 'Khác'], 'Y tế': ['Giấy phép hoạt động', 'Giấy phép con', 'Hành nghề khám bệnh chữa bệnh', 'Giấy phép hành nghề', 'Thanh tra/kiểm tra', 'Khác'] };
+const ASSIGNED_LOCK = ['title', 'category', 'subcat', 'priority', 'month', 'important', 'assignee', 'assignedBy', 'assignedRole', 'assignedAt', 'asX', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate'];
 const ASSIGN_KEYS = ['assignedBy', 'assignedRole', 'assignedAt', 'asX', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate'];
 const DATE_RE = /^\d{4}-\d\d-\d\d$/;
 async function guardTaskFields(u, p, body) {
@@ -157,10 +158,12 @@ async function guardTaskFields(u, p, body) {
     else if (!cur) {                                          // việc mới: chỉ được mang dấu “được giao” khi là bản chuyển tháng/sao chép của một việc được giao có thật
       const src = body.assignedBy ? (await store.listCol('members/' + s[1] + '/tasks')).map(d => d.data).find(t => t && t.assignedBy === body.assignedBy && t.assignedAt === body.assignedAt && t.title === body.title) : null;
       for (const k of ASSIGN_KEYS) { if (src && src[k] !== undefined) body[k] = src[k]; else delete body[k]; }
-      if (src) for (const k of ['title', 'category', 'priority', 'important', 'assignee']) if (src[k] !== undefined) body[k] = src[k];
+      if (src) for (const k of ['title', 'category', 'subcat', 'priority', 'important', 'assignee']) if (src[k] !== undefined) body[k] = src[k];
     }
     else if (!cur.assignedBy) { for (const k of ['assignedBy', 'assignedRole', 'assignedAt', 'createdBy', 'fromMinutes', 'fromMinutesTitle', 'fromMinutesDate']) delete body[k]; delete body.asX; }
   }
+  if (body.subcat !== undefined && body.subcat !== '' && !(SUBS[body.category] || []).includes(body.subcat)) return 'subcat';
+  if (!cur && SUBS[body.category] && !body.subcat && !body.carriedFrom) return 'subcat';   // việc mới thuộc Doanh nghiệp / Y tế bắt buộc có mục con
   if (body.checklist !== undefined) {
     if (!Array.isArray(body.checklist)) return 'checklist';
     const noDue = new Set(((cur && cur.checklist) || []).filter(c => c && !c.due).map(c => c.t));
