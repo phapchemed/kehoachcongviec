@@ -503,7 +503,7 @@ function vTasks0(){
   if(U.view==="board"){
     body=`<div class="board">${Object.entries(STATUS).filter(([k])=>(k!=="review"&&k!=="blocked")||list.some(t=>t.status===k)).map(([k,v])=>{const c=list.filter(t=>t.status===k);return `<div class="col"><h4><span>${v}</span><span class="mut">${c.length}</span></h4>${c.map(t=>taskCard(t,true)).join("")}</div>`}).join("")}</div>`;
   }else if(U.view==="cal")body=vCal();else if(U.view==="week")body=vWeek();else body=list.length?list.map(t=>taskCard(t)).join(""):`<div class="card empty">${all.length?"Không có công việc khớp bộ lọc.":"Chưa có công việc nào trong tháng này."}<br><br><button class="btn pri" data-act="new">+ Thêm công việc</button></div>`;
-  return `${U.view==="list"?remindBlock()+prioCard():""}<div class="tools">
+  return `${U.view==="list"?prioCard():""}<div class="tools">
     <input type="search" id="q" placeholder="Tìm kiếm công việc…" value="${esc(U.q)}">
     <select data-act="fs">${opt(Object.entries(STATUS),U.fs,"Mọi trạng thái")}</select>
     <select data-act="fa">${opt(people.map(p=>[p,p]),U.fa,"Mọi người phụ trách")}</select>
@@ -799,7 +799,7 @@ document.addEventListener("click",async e=>{
     case"unsnooze":{const t=find(id);if(t){const c=clean(t);c.snooze=null;save("tasks",c)}break}
     case"stepdone":{const t=find(id);const i=+el.dataset.i;if(t&&t.checklist&&t.checklist[i]){const prev=clean(t),c=clean(t);c.checklist[i].done=true;save("tasks",c);utoast("Đã hoàn thành bước “"+t.checklist[i].t+"”",()=>save("tasks",prev))}break}
     case"finish":{const t=find(id);if(t){const prev=clean(t),c=clean(t);applyStatus(c,"done");save("tasks",c);utoast("Đã hoàn thành “"+t.title+"”",()=>save("tasks",prev))}break}
-    case"pdone":case"pdel":case"padd":case"pfree":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"holload":case"fb":case"lvtoggle":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
+    case"pdone":case"pdel":case"padd":case"pfree":case"xadd":case"psend":case"asx":case"satoff":case"xedit":case"xcancel":case"xsave":case"xdone":case"xdel":case"shiftcancel":case"shiftundo":case"holload":case"tmlist":case"tlclose":case"fb":case"lvtoggle":case"leaveadd":case"leavedel":case"holadd":case"holdel":case"wkprev":case"wknext":case"wknow":await actPlan(a,id,el);break;
     case"pwho":U.who=id;render();break;
     case"shift":openShift(id);break;
     case"shiftgo":await shiftGo(id);break;
@@ -964,10 +964,14 @@ function teamPlanCard(){
     const dn=S.tasks.filter(t=>t.owner===o&&t.status==="done"&&t.due===today()&&!refs.has(t.id)&&!tdl.some(x=>(x.ref||x.id)===t.id)).length;
     const tdt=tdl.length+exs.length+dn,tdd=dn+tdl.filter(x=>x.done).length+exs.filter(x=>{const k=taskOf(x.ref);return k?k.status==="done":x.done}).length,tdn=tdt?`${tdd}/${tdt}`:"0";
     const st=p.declared?'<span class="tag done">✓ Đã khai báo</span>':(locked(o)?'<span class="tag">Đã chốt · bản nháp tự động</span>':'<span class="tag med">Chưa khai báo (hạn 17:30)</span>');
-    return`<tr><td><b>${esc(wn(o))}</b></td><td>${ts.length}</td><td class="${ov?"due-bad":""}">${ov}</td><td>${tdn}</td><td><button class="btn sm" data-act="pwho" data-id="${esc(o)}">Xem hôm nay</button> <button class="btn sm" data-act="pick" data-id="${esc(o)}">Xem công việc</button> <button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
+    const up=ts.filter(t=>{const q=reminderOf(t);return q&&q.d>0}).length;
+    const A=(act,k,v,bad)=>v?`<a href="#" class="tl ${bad?"due-bad":""}" data-act="${act}" data-id="${esc(o)}" data-k="${k}">${v}</a>`:`<span class="mut">0</span>`;
+    return`<tr><td><b>${esc(wn(o))}</b></td><td>${A("pick","",ts.length)}</td><td>${A("tmlist","over",ov,true)}</td><td>${A("tmlist","soon",up)}</td><td>${A("pwho","",tdn==="0"?0:tdn)}</td><td><button class="btn sm" data-act="assign" data-id="${esc(o)}">+ Giao việc</button></td></tr>`}).join("");
+  const tlc=(()=>{if(!U.tl)return"";const o=U.tl.o,k=U.tl.k;const l=S.tasks.filter(t=>t.owner===o&&t.month===m).filter(t=>{const q=reminderOf(t);return q&&(k==="over"?q.d<0:q.d>0)}).sort(sortTasks);
+    return`<div class="card" style="margin-bottom:12px"><div class="row" style="justify-content:space-between"><h3 style="margin:0">${k==="over"?"⚠ Việc quá hạn":"🟠 Việc sắp đến hạn"} – ${esc(wn(o))} (${l.length})</h3><button class="btn sm" data-act="tlclose">Đóng</button></div>${l.length?l.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc.</div>'}</div>`})();
   const att=S.tasks.filter(t=>t.month===m&&t.status!=="done"&&!t.carried&&(reminderOf(t)&&reminderOf(t).d<0)).sort(sortTasks);
-  return`<div class="card" style="margin-bottom:12px"><h3>👥 Cả ban – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""} · hôm nay ${fdate(today())}</h3><div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng việc</th><th>Quá hạn</th><th>Việc hôm nay (xong/tổng)</th><th></th></tr>${rows}</table></div></div>
-  `+fold("over","⚠ Việc quá hạn cần chú ý ("+att.length+")",att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>',att.length>0)}
+  return`<div class="card" style="margin-bottom:12px"><h3>👥 Cả ban – ${mLabel(m)}${ROLE==="deputy"?` · mảng ${esc(DEPT)}`:""} · hôm nay ${fdate(today())}</h3><div style="overflow-x:auto"><table class="t"><tr><th>Thành viên</th><th>Tổng số công việc</th><th>Quá hạn</th><th>Sắp đến hạn</th><th>Việc hôm nay (xong/tổng)</th><th></th></tr>${rows}</table></div></div>
+  ${tlc}`+fold("over","⚠ Việc quá hạn cần chú ý ("+att.length+")",att.length?att.map(t=>taskCard(t)).join(""):'<div class="mut">Không có việc quá hạn.</div>',att.length>0)}
 /* ----- đổi hạn: cộng dồn từ hạn gốc, quá 7 ngày phải trưởng ban duyệt ----- */
 const apiErr=e=>{try{return JSON.parse(e.message).error||e.message}catch(x){return e&&e.message||"Lỗi"}};
 const lastShift=t=>(t.shifts||[])[(t.shifts||[]).length-1];
@@ -1056,6 +1060,8 @@ async function actPlan(a,id,el){
     case"pfree":{const v=$("#pf").value.trim(),c=$("#pc").value,sb=$("#pc_s").value;if(!v){toast("Gõ tên việc cần thêm");return}if(!c){toast("Chọn nhóm việc");return}if(SUBS[c]&&!sb){toast("Chọn mục con");return}
       const D1=tom(),t={id:uid("t"),owner:ME,title:v,month:D1.slice(0,7),category:c,subcat:sb,assignee:wn(ME),priority:"med",important:false,status:"doing",progress:0,due:D1,remindDays:3,note:"Việc gõ thêm khi lập kế hoạch ngày "+fdate(D1),checklist:[],attachments:[],createdAt:Date.now(),planFree:true};
       await save("tasks",t);return mutPlan(ME,D1,p=>p.items.push({id:uid("p"),t:v,ref:t.id,cat:c,done:false}))}
+    case"tmlist":U.tl={o:id,k:el.dataset.k};render();return
+    case"tlclose":U.tl=null;render();return
     case"fb":openTask(id);setTimeout(()=>{const w=$("#fb_w");if(w){w.style.display="";const f=$("#f_fbi");if(f)f.focus()}},60);return
     case"xedit":U.xe=id;render();return
     case"xcancel":U.xe=null;render();return

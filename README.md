@@ -127,3 +127,4 @@ Giao diện có 4 tab: **Hôm nay**, **Công việc**, **Bảng tin**, **Tổng 
 - **Nhắc việc 8:00:** bỏ qua Chủ nhật, ngày lễ chung và ngày người nhận báo nghỉ (nút “Gửi nhắc việc ngay” của quản trị vẫn gửi đủ).
 - **Xoá việc:** các mục kế hoạch ngày và việc phát sinh gắn với việc đã xoá không còn được tính ở tab Hôm nay và Tổng kết.
 - **Bảng Cả ban (tab Hôm nay):** cột Tổng việc, Quá hạn, Việc hôm nay (xong/tổng); nút “Xem hôm nay” (khung Việc hôm nay của người đó) và “Xem công việc” (tab Công việc lọc theo người).
+- **Bảng Cả ban:** các số là liên kết — Tổng số công việc → tab Công việc của người đó; Quá hạn / Sắp đến hạn → danh sách việc ngay dưới bảng; Việc hôm nay → khung Việc hôm nay của người đó. Chỉ còn nút “+ Giao việc”. Tab Công việc bỏ khối Nhắc việc.
