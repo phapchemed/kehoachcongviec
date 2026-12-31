@@ -259,8 +259,11 @@ function digest(today, over, soon, now, origin) {
   block('📅 <b>Việc hôm nay</b>', now); block('🔴 <b>Quá hạn</b>', over); block('🟠 <b>Sắp đến hạn</b>', soon);
   L.push('', `<a href="${h(origin)}">Mở BPC Flow</a>`); return L.join('\n');
 }
-async function runReminders(origin) {
-  const today = vnDate(), data = await collectReminders(today), res = { date: today, users: 0, sent: 0, failed: 0 };
+async function runReminders(origin, auto) {      // auto: tin tự động buổi sáng, bỏ qua Chủ nhật, ngày lễ chung và ngày người nhận báo nghỉ; gửi tay thì gửi hết
+  const today = vnDate(), res = { date: today, users: 0, sent: 0, failed: 0 };
+  const hol = await holidaySet();
+  let data = await collectReminders(today);
+  if (auto) { const keep = []; for (const d of data) if (await workDay(d.user.id, today, hol)) keep.push(d); data = keep; }
   const team = [];
   for (const { user, over, soon, now } of data) {
     over.forEach(i => team.push(Object.assign({}, i, { who: user.name, uid: user.id })));
@@ -295,7 +298,8 @@ async function remindTick() {
   const hr = vnNow().getUTCHours(); if (hr < REMIND_HOUR || hr >= 20) return;
   const today = vnDate(), st = await store.getDoc('system/reminder'); if (st && st.date === today) return;
   await store.setDoc('system/reminder', { date: today, at: Date.now() });
-  const r = await runReminders(appOrigin() || 'https://t.me/' + BOT_USER); console.log('Nhắc việc Telegram:', JSON.stringify(r));
+  if (new Date(today + 'T00:00:00Z').getUTCDay() === 0 || (await holidaySet()).has(today)) { console.log('Nhắc việc Telegram: bỏ qua (Chủ nhật hoặc ngày lễ)'); return; }
+  const r = await runReminders(appOrigin() || 'https://t.me/' + BOT_USER, true); console.log('Nhắc việc Telegram:', JSON.stringify(r));
 }
 /* ---------- kế hoạch ngày: nhắc lúc 17:00, tự chốt bản nháp lúc 17:30 ---------- */
 const vnMinutes = () => { const n = vnNow(); return n.getUTCHours() * 60 + n.getUTCMinutes(); };

@@ -124,3 +124,4 @@ Giao diện có 4 tab: **Hôm nay**, **Công việc**, **Bảng tin**, **Tổng 
 - **Nhóm việc + mục con:** nhóm lớn chỉ còn Doanh nghiệp và Y tế; chọn nhóm nào thì bắt buộc chọn mục con (danh sách `SUBS` trong `server.js` và giao diện). Tranh chấp/khiếu nại/lao động đã bỏ (việc cũ giữ nguyên nhóm cũ). Máy chủ từ chối việc mới thiếu mục con (trừ bản chuyển tháng).
 - **Khi hoàn thành:** người thực hiện nhập Khó khăn vướng mắc và Đề xuất (trường `fbIssue`, `fbProp`) trong chi tiết việc hoặc nút “✎ Nhận xét…” trên thẻ việc đã xong.
 - **Tổng kết:** bỏ khung Nhận xét; báo cáo cuối tháng theo mẫu I. Tổng quan – II. Kết quả theo nhóm việc/mục con – III. Khó khăn, vướng mắc – IV. Đề xuất, kiến nghị – V. Kế hoạch trọng tâm tháng sau (tự tổng hợp từ các việc).
+- **Nhắc việc 8:00:** bỏ qua Chủ nhật, ngày lễ chung và ngày người nhận báo nghỉ (nút “Gửi nhắc việc ngay” của quản trị vẫn gửi đủ).
