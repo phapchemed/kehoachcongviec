@@ -490,7 +490,7 @@ function vHome0(){
 }
 function filtered(){
   const q=U.q.trim().toLowerCase();
-  return monthTasks(U.month).filter(t=>(!U.fs||t.status===U.fs)&&(!U.fa||t.assignee===U.fa)&&(!U.fc||t.category===U.fc)&&(!U.fi||t.important)&&(!U.hideDone||t.status!=="done")&&(!q||(t.title+" "+(t.note||"")+" "+(t.assignee||"")).toLowerCase().includes(q))).sort(sortTasks);
+  return monthTasks(U.month).filter(t=>(!U.fs||t.status===U.fs)&&(!U.fa||t.assignee===U.fa)&&(!U.fc||t.category===U.fc)&&(!U.fi||t.important)&&(!U.hideDone||t.status!=="done")&&(!q||(t.title+" "+(t.note||"")+" "+(t.assignee||"")).toLowerCase().includes(q))).sort(sortBy);
 }
 function asgLegend(){if(!T().some(t=>t.assignedBy))return"";
   return`<div class="lg"><b>Màu việc được giao:</b><span><i style="background:#7c4dbc"></i>Trưởng ban</span><span><i style="background:#d9822b"></i>PP Doanh nghiệp</span><span><i style="background:#2e9e6b"></i>PP Y tế</span><span><i style="background:#6b7c8d"></i>Xám: việc giao trước đây (việc tự tạo không có màu)</span></div>`}
@@ -508,6 +508,7 @@ function vTasks0(){
     <select data-act="fs">${opt(Object.entries(STATUS),U.fs,"Mọi trạng thái")}</select>
     <select data-act="fa">${opt(people.map(p=>[p,p]),U.fa,"Mọi người phụ trách")}</select>
     <select data-act="fc">${opt([...new Set([...CATS,...T().map(t=>t.category).filter(Boolean)])].map(c=>[c,c]),U.fc,"Mọi nhóm việc")}</select>
+    <select data-act="sb" title="Sắp xếp">${SORTS.map(([k,v])=>`<option value="${k}" ${(U.sb||"due")===k?"selected":""}>↕ ${v}</option>`).join("")}</select>
     <label><input type="checkbox" data-act="fi" ${U.fi?"checked":""}> ★ Ưu tiên</label>
     <label><input type="checkbox" data-act="fh" ${U.hideDone?"checked":""}> Ẩn đã xong</label>
     <span style="flex:1"></span>
@@ -879,6 +880,7 @@ const SELST='style="border:1px solid var(--line);background:var(--card);border-r
 const SUBOPTS=(c,v)=>`<option value="">— Mục con —</option>${(SUBS[c]||[]).map(s=>`<option ${s===v?"selected":""}>${esc(s)}</option>`).join("")}`;
 const CATSEL=(id,val,sub)=>`<select id="${id}" data-cs="${id}_s" ${SELST}><option value="">— Nhóm việc —</option>${CATS.map(c=>`<option ${c===val?"selected":""}>${esc(c)}</option>`).join("")}</select><select id="${id}_s" ${SELST} ${SUBS[val]?"":'hidden'}>${SUBOPTS(val,sub||"")}</select>`;
 document.addEventListener("change",e=>{const el=e.target;if(!el||!el.dataset)return;
+  if(el.dataset.act==="sb"){U.sb=el.value;render();return}
   if(el.dataset.cs){const s=$("#"+el.dataset.cs);if(s){s.innerHTML=SUBOPTS(el.value,"");const w=s.closest("label")||s;w.style.display=SUBS[el.value]?"":"none";s.hidden=!SUBS[el.value]}}
   if(el.id==="f_st"){const w=$("#fb_w");if(w)w.style.display=el.value==="done"?"":"none"}
   if(el.dataset.bb==="cat"){const a=S.announcements.find(x=>x.id===el.dataset.id);const rw=a&&bbRows(a)[+el.dataset.i];if(rw){rw.cat=el.value;rw.sub="";render()}}});
@@ -1189,6 +1191,19 @@ function docOf(m){
   <h3>III. KHÓ KHĂN, VƯỚNG MẮC</h3>${li(M.issues.map(i=>`<li><b>${esc(i.t.title)}</b>${esc(i.who)}: ${h(i.x)}</li>`))}
   <h3>IV. ĐỀ XUẤT, KIẾN NGHỊ</h3>${li(M.props.map(i=>`<li><b>${esc(i.t.title)}</b>${esc(i.who)}: ${h(i.x)}</li>`))}
   <h3>V. KẾ HOẠCH TRỌNG TÂM THÁNG SAU (${esc(mLabel(M.nm))})</h3>${li(M.next.map(t=>`<li>${esc((t.important?"★ ":"")+t.title+M.who(t))}${t.category?` [${esc(t.category+(t.subcat?" › "+t.subcat:""))}]`:""}${t.due?" – hạn "+fdate(t.due):""}</li>`))}</body></html>`;
+}
+
+/* ===== Sắp xếp danh sách công việc ===== */
+const SORTS=[["due","Hạn gần nhất"],["dued","Hạn xa nhất"],["new","Mới tạo trước"],["name","Tên A–Z"],["pri","Ưu tiên cao trước"]];
+function sortBy(a,b){
+  const dn=(a.status==="done")-(b.status==="done");if(dn)return dn;          // việc đã xong luôn ở cuối
+  const k=U.sb||"due",dd=x=>x.due||"";let c=0;
+  if(k==="due"){c=(dd(a)||"9999").localeCompare(dd(b)||"9999")}
+  else if(k==="dued"){c=(!dd(a)-!dd(b))||dd(b).localeCompare(dd(a))}
+  else if(k==="new")c=(b.createdAt||0)-(a.createdAt||0);
+  else if(k==="name")c=String(a.title||"").localeCompare(String(b.title||""),"vi");
+  else if(k==="pri")c=({high:0,med:1,low:2}[a.priority]-{high:0,med:1,low:2}[b.priority]);
+  return c||(dd(a)||"9999").localeCompare(dd(b)||"9999")||String(a.title||"").localeCompare(String(b.title||""),"vi");
 }
 
 render();
